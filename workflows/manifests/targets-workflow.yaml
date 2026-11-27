@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pgk2-10m-100k-valid-5-rounds-10k-targets-
+  generateName: ptprb-10m-100k-valid-5-rounds-10k-targets-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -101,29 +101,29 @@ spec:
   - name: load-targets
     dag:
       tasks:
-      - name: download-pdbs-pgk2-single
+      - name: download-pdbs-ptprb-single
         template: download-pdbs
         arguments:
           parameters:
           - name: pdb_ids
-            value: 6IIU
+            value: 2AHS
           - name: base_path
             value: /mnt/lynceus
           - name: output_prefix
-            value: ensembles/PGK2_Single/pdbs
-      - name: generate-manifest-pgk2-single
-        depends: download-pdbs-pgk2-single
+            value: ensembles/PTPRB_Single/pdbs
+      - name: generate-manifest-ptprb-single
+        depends: download-pdbs-ptprb-single
         template: generate-protein-ensemble-manifest
         arguments:
           parameters:
           - name: base_path
             value: /mnt/lynceus
           - name: input_path
-            value: ensembles/PGK2_Single/pdbs
+            value: ensembles/PTPRB_Single/pdbs
           - name: output_path
-            value: ensembles/PGK2_Single/structures
+            value: ensembles/PTPRB_Single/structures
           - name: ensemble_id
-            value: PGK2_Single
+            value: PTPRB_Single
           - name: structure_glob
             value: '*'
   - name: detect-binding-sites
@@ -186,16 +186,16 @@ spec:
   - name: detect-binding-sites-dag
     dag:
       tasks:
-      - name: detect-binding-sites-pgk2-single
+      - name: detect-binding-sites-ptprb-single
         template: detect-binding-sites
         arguments:
           parameters:
           - name: ensemble_path
-            value: /mnt/lynceus/ensembles/PGK2_Single/structures
+            value: /mnt/lynceus/ensembles/PTPRB_Single/structures
           - name: ensemble_id
-            value: PGK2_Single
+            value: PTPRB_Single
           - name: output_dir
-            value: /mnt/lynceus/ensembles/PGK2_Single/binding_sites
+            value: /mnt/lynceus/ensembles/PTPRB_Single/binding_sites
           - name: min_pocket_score
             value: '10.0'
   - name: main-dag

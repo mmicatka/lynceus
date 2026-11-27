@@ -1,4 +1,5 @@
-# projects/targets/src/targets/download_target.py
+# projects/targets/src/targets/cli/download_target.py
+
 
 from __future__ import annotations
 
