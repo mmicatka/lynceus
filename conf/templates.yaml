@@ -130,10 +130,14 @@ templates:
     image: *targets_image
 
   detect_binding_sites:
-    resources: *low_cpu
+    resources: *high_cpu
     image: *targets_image
 
   resolve_binding_sites:
+    resources: *low_cpu
+    image: *targets_image
+
+  deduplicate_binding_sites:
     resources: *low_cpu
     image: *targets_image
 

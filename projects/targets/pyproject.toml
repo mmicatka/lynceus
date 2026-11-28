@@ -5,17 +5,21 @@ description = "Add your description here"
 authors = [{ name = "Mike Micatka", email = "mike.micatka@gmail.com" }]
 requires-python = ">=3.14"
 dependencies = [
+    "blake3>=1.0.11",
     "click>=8.4.2",
     "gemmi>=0.7.5",
     "httpx>=0.28.1",
     "lynceus-core",
+    "numpy>=2.5.4",
     "protein-ensemble",
+    "scipy>=1.18.1",
 ]
 
 [project.scripts]
 detect-binding-sites = "targets:detect_binding_sites"
 resolve-binding-sites = "targets:resolve_binding_sites"
 download-pdbs = "targets:download_pdbs"
+deduplicate-binding-sites = "targets:deduplicate_binding_sites"
 
 [build-system]
 requires = ["uv_build>=0.12.23,<0.13.0"]

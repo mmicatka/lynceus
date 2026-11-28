@@ -8,14 +8,14 @@ import click
 from lynceus_core.logging import get_lynceus_logger, wide_log
 from protein_ensemble import Manifest
 
-from targets.deduplication.pipeline import deduplicate_binding_sites
+from targets.deduplication.pipeline import deduplicate_binding_sites_pipeline
 from targets.errors import DedupError
 from targets.models import DedupParameters, EnsembleBindingSites
 
 logger = get_lynceus_logger()
 
 
-@click.command("deduplicate_sites")
+@click.command("deduplicate_binding_sites")
 @click.option(
     "--ensemble",
     "ensemble_path",
@@ -44,7 +44,7 @@ logger = get_lynceus_logger()
 @click.option("--containment-threshold", default=0.8, show_default=True, type=float)
 @click.option("--min-reference-coverage", default=0.8, show_default=True, type=float)
 @wide_log(logger)
-def deduplicate_sites(
+def deduplicate_binding_sites(
     ensemble_path: Path,
     sites_file: Path | None,
     output_path: Path | None,
@@ -77,7 +77,7 @@ def deduplicate_sites(
             containment_threshold=containment_threshold,
             min_reference_coverage=min_reference_coverage,
         )
-        clusters = deduplicate_binding_sites(
+        clusters = deduplicate_binding_sites_pipeline(
             ensemble_dir=ensemble_path,
             manifest=manifest,
             binding_sites=ensemble_sites.binding_sites,

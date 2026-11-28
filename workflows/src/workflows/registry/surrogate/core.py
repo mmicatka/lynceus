@@ -11,7 +11,7 @@ from workflows.registry.common.core import (
     new_workflow,
 )
 from workflows.registry.surrogate.sample_site import build_surrogate_site_dag
-from workflows.templates.targets.resolve_binding_sites import (
+from workflows.templates import (
     resolve_binding_sites_template,
 )
 

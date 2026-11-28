@@ -1617,7 +1617,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = ">=2.2.0" },
-    { name = "notebooks", editable = "notebooks" },
+    { name = "notebooks", virtual = "notebooks" },
     { name = "pandas", specifier = ">=3.0.3" },
     { name = "pre-commit", specifier = ">=4.6.0" },
     { name = "pyarrow", specifier = ">=24.0.0" },
@@ -2100,7 +2100,7 @@ wheels = [
 [[package]]
 name = "notebooks"
 version = "0.1.0"
-source = { editable = "notebooks" }
+source = { virtual = "notebooks" }
 dependencies = [
     { name = "joblib" },
     { name = "jupyter" },
@@ -3196,20 +3196,26 @@ name = "targets"
 version = "0.1.0"
 source = { editable = "projects/targets" }
 dependencies = [
+    { name = "blake3" },
     { name = "click" },
     { name = "gemmi" },
     { name = "httpx" },
     { name = "lynceus-core" },
+    { name = "numpy" },
     { name = "protein-ensemble" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "blake3", specifier = ">=1.0.11" },
     { name = "click", specifier = ">=8.4.2" },
     { name = "gemmi", specifier = ">=0.7.5" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "lynceus-core", editable = "libs/lynceus-core" },
+    { name = "numpy", specifier = ">=2.5.4" },
     { name = "protein-ensemble", git = "https://github.com/proteinensemble/python-sdk.git" },
+    { name = "scipy", specifier = ">=1.18.1" },
 ]
 
 [[package]]

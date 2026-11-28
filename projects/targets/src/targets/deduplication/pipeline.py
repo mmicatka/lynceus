@@ -34,7 +34,7 @@ def _member_structure_path(manifest: Manifest, member_id: str) -> Path:
     return local_path
 
 
-def deduplicate_binding_sites(
+def deduplicate_binding_sites_pipeline(
     ensemble_dir: Path,
     manifest: Manifest,
     binding_sites: list[BindingSite],

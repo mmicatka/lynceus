@@ -23,7 +23,13 @@ from .surrogate import (
     surrogate_sample_template,
     surrogate_train_template,
 )
-from .targets import download_pdbs_template
+from .targets import (
+    deduplicate_binding_sites_template,
+    detect_binding_sites_template,
+    download_pdbs_template,
+    generate_manifest_template,
+    resolve_binding_sites_template,
+)
 
 __all__ = [
     # utils
@@ -44,7 +50,11 @@ __all__ = [
     # docking
     "run_docking_template",
     # target
+    "deduplicate_binding_sites_template",
+    "detect_binding_sites_template",
     "download_pdbs_template",
+    "generate_manifest_template",
+    "resolve_binding_sites_template",
     # surrogate
     "plan_surrogate_sample_template",
     "surrogate_sample_template",

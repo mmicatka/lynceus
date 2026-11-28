@@ -23,7 +23,7 @@ logger = get_lynceus_logger()
 
 
 def _marker_path(outdir: Path) -> Path:
-    return outdir / "_SUCCESS_download_pdbs.json"
+    return outdir.parent / f"_SUCCESS_download_pdbs_{outdir.name}.json"
 
 
 def _is_valid(outdir: Path, pdb_ids: list[str]) -> bool:
