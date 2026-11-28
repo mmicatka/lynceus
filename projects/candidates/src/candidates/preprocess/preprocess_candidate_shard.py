@@ -69,12 +69,12 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
     help="Directory the shard manifest is written to, named after the output file.",
 )
 @click.option(
-    "--batch-size", default=10_000, type=click.IntRange(min=1), show_default=True
+    "--batch-size", default=5_000, type=click.IntRange(min=1), show_default=True
 )
-@click.option("--chunk-size", default=25, type=click.IntRange(min=1), show_default=True)
+@click.option("--chunk-size", default=10, type=click.IntRange(min=1), show_default=True)
 @click.option("--num-workers", default="auto", type=NumWorkers(), show_default=True)
 @click.option(
-    "--num-raw-conformers", default=64, type=click.IntRange(min=1), show_default=True
+    "--num-raw-conformers", default=32, type=click.IntRange(min=1), show_default=True
 )
 @click.option(
     "--max-conformers", default=16, type=click.IntRange(min=1), show_default=True

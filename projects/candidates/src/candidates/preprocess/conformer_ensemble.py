@@ -20,13 +20,13 @@ from rdkit.Chem import (
 # Silence RDKit stderr warnings; parse/embed failures are handled explicitly.
 rdBase.DisableLog("rdApp.*")
 
-MAX_PROTONATION_VARIANTS = 4
+MAX_PROTONATION_VARIANTS = 1
 EMBED_SEED = 1000
 EMBED_MAX_ITERS = 50
-OPTIMIZE_MAX_ITERS = 200
-MIN_RAW_CONFORMERS = 12
-RAW_CONFS_PER_ROTATABLE_BOND = 8
-PRE_PRUNE_RMSD_THRESHOLD = 0.35
+OPTIMIZE_MAX_ITERS = 80
+MIN_RAW_CONFORMERS = 10
+RAW_CONFS_PER_ROTATABLE_BOND = 6
+PRE_PRUNE_RMSD_THRESHOLD = 0.50
 
 # RT at 298.15 K in kcal/mol
 GAS_CONSTANT_RT_298K = 0.00198720425864083 * 298.15
@@ -34,7 +34,7 @@ GAS_CONSTANT_RT_298K = 0.00198720425864083 * 298.15
 
 @dataclass(frozen=True, slots=True)
 class ConformerConfig:
-    num_raw_conformers: int = 64
+    num_raw_conformers: int = 40
     max_conformers: int = 16
     energy_window_kcal: float = 6.0
     rmsd_threshold: float = 0.75
@@ -85,7 +85,7 @@ def _target_raw_conformers(mol: Mol, config: ConformerConfig) -> int:
 
 def standardize_protonation(smiles: str, max_variants: int) -> tuple[Mol | None, str]:
     variants = dimorphite_dl.protonate_smiles(
-        smiles, validate_output=True, max_variants=max_variants
+        smiles, validate_output=False, max_variants=max_variants
     )
     target_smiles = variants[0] if variants else smiles
     mol = MolFromSmiles(target_smiles)
@@ -114,6 +114,27 @@ def _optimize_and_sort(mol: Mol, max_iters: int) -> list[tuple[int, float]]:
     return converged
 
 
+def _symmetry_atom_maps(heavy_mol: Mol) -> list[list[tuple[int, int]]]:
+    matches = heavy_mol.GetSubstructMatches(heavy_mol, uniquify=False)
+    return [list(enumerate(match)) for match in matches]
+
+
+def _symmetry_aware_rmsd(
+    heavy_mol: Mol,
+    prb_id: int,
+    ref_id: int,
+    atom_maps: list[list[tuple[int, int]]],
+) -> float:
+    best_rmsd = float("inf")
+    for atom_map in atom_maps:
+        rmsd = rdMolAlign.AlignMol(
+            heavy_mol, heavy_mol, prbCid=prb_id, refCid=ref_id, atomMap=atom_map
+        )
+        if rmsd < best_rmsd:
+            best_rmsd = rmsd
+    return best_rmsd
+
+
 def _filter_and_prune(
     mol: Mol,
     sorted_confs: list[tuple[int, float]],
@@ -133,6 +154,7 @@ def _filter_and_prune(
         return in_window[: config.max_conformers]
 
     heavy_mol = RemoveHs(mol)
+    atom_maps = _symmetry_atom_maps(heavy_mol)
     retained: list[tuple[int, float]] = [in_window[0]]
 
     for conf_id, energy in in_window[1:]:
@@ -140,7 +162,7 @@ def _filter_and_prune(
             break
 
         is_diverse = all(
-            rdMolAlign.GetBestRMS(heavy_mol, heavy_mol, prbId=conf_id, refId=kept_id)
+            _symmetry_aware_rmsd(heavy_mol, conf_id, kept_id, atom_maps)
             >= config.rmsd_threshold
             for kept_id, _ in retained
         )

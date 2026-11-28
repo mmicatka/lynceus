@@ -16,6 +16,9 @@ dependencies = [
     "targets",
     # workflows
     "workflows",
+    # dev
+    "notebooks",
+    "utils",
 ]
 
 [tool.uv.workspace]
@@ -30,6 +33,7 @@ members = [
     # workflows
     "workflows",
     "notebooks",
+    "projects/utils",
 ]
 
 [tool.uv.sources]
@@ -44,6 +48,7 @@ targets = { workspace = true }
 workflows = { workspace = true }
 # dev
 notebooks = { workspace = true }
+utils = { workspace = true }
 
 [dependency-groups]
 dev = [

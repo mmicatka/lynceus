@@ -19,6 +19,7 @@ members = [
     "notebooks",
     "surrogate-model",
     "targets",
+    "utils",
     "workflows",
 ]
 
@@ -1586,6 +1587,7 @@ dependencies = [
     { name = "lynceus-dock" },
     { name = "surrogate-model" },
     { name = "targets" },
+    { name = "utils" },
     { name = "workflows" },
 ]
 
@@ -1611,6 +1613,7 @@ requires-dist = [
     { name = "lynceus-dock", editable = "projects/lynceus-dock" },
     { name = "surrogate-model", editable = "projects/surrogate-model" },
     { name = "targets", editable = "projects/targets" },
+    { name = "utils", editable = "projects/utils" },
     { name = "workflows", editable = "workflows" },
 ]
 
@@ -3415,6 +3418,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e3/05/b17359e1cefb4f909b5e40b1b90a496d987258916dbbf88e842c729f510e/urllib3-2.8.0.tar.gz", hash = "sha256:63bf2ead4c879426ebf22ef2a781eeb4aa3b4ae798a0435506f8687fd5bb9b63", size = 458972, upload-time = "2026-09-15T19:29:36.253Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl", hash = "sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", size = 135717, upload-time = "2026-09-15T19:29:34.577Z" },
+]
+
+[[package]]
+name = "utils"
+version = "0.1.0"
+source = { editable = "projects/utils" }
+dependencies = [
+    { name = "click" },
+    { name = "pyarrow" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "click", specifier = ">=8.5.0" },
+    { name = "pyarrow", specifier = ">=26.0.0" },
 ]
 
 [[package]]
