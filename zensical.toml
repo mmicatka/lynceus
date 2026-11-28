@@ -16,7 +16,10 @@ nav = [
   ] },
   { "Usage" = "usage/index.md" },
   { "Results" = [
-    "metrics/candidates.md",
+    { "Candidates" = "results/candidates/index.md" },
+    { "Screens" = [
+      "results/screens/index.md",
+    ] },
   ] },
 ]
 
