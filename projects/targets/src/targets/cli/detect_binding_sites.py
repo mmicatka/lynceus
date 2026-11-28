@@ -1,8 +1,12 @@
-# projects/targets/src/targets/detect_binding_sites.py
+# projects/targets/src/targets/cli/detect_binding_sites.py
+
+
+# projects/targets/src/targets/cli/detect_binding_sites.py
 
 import csv
 import json
 import os
+import re
 import subprocess
 import tempfile
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -14,11 +18,12 @@ from lynceus_core.cli import NumWorkers
 from lynceus_core.logging import get_lynceus_logger, wide_log
 from protein_ensemble import Manifest
 
-from targets.models import BindingSite, EnsembleBindingSites, Sphere
+from targets.models import BindingSite, EnsembleBindingSites, ResidueRef, Sphere
 
 logger = get_lynceus_logger()
 
 MANIFEST_FILENAME = "manifest.json"
+SCHEMA_VERSION = "2.0.0"
 
 # Exact header written by p2rank's PredictionSummary.toCSV()
 _P2RANK_PREDICTIONS_HEADER = (
@@ -34,6 +39,10 @@ _P2RANK_PREDICTIONS_HEADER = (
     "residue_ids",
     "surf_atom_ids",
 )
+
+_P2RANK_RESIDUE_TOKEN = re.compile(r"^([^_]+)_(-?\d+)([A-Za-z]?)$")
+
+ResidueKeyTuple = tuple[str, int, str]
 
 
 def _load_manifest(ensemble_path: Path) -> Manifest:
@@ -51,13 +60,17 @@ def _is_valid(output_path: str, num_members: int) -> bool:
     marker_path = _marker_path(output_path)
     if not os.path.exists(marker_path):
         return False
-    with open(marker_path, "r") as f:
-        return json.load(f).get("num_members") == num_members
+    with open(marker_path) as f:
+        data = json.load(f)
+    return (
+        data.get("num_members") == num_members
+        and data.get("schema_version") == SCHEMA_VERSION
+    )
 
 
 def _write_success_marker(output_path: str, num_members: int) -> None:
     with open(_marker_path(output_path), "w") as f:
-        json.dump({"num_members": num_members}, f)
+        json.dump({"num_members": num_members, "schema_version": SCHEMA_VERSION}, f)
 
 
 def _run_p2rank(local_input: Path, workdir: Path) -> Path:
@@ -78,9 +91,9 @@ def _run_p2rank(local_input: Path, workdir: Path) -> Path:
 
 
 def _parse_predictions_csv(predictions_csv: Path) -> list[dict[str, str]]:
-    with open(predictions_csv, newline="") as _f:
-        reader = csv.DictReader(_f, skipinitialspace=True)
-        fieldnames = tuple(_f_name.strip() for _f_name in (reader.fieldnames or ()))
+    with open(predictions_csv, newline="") as f:
+        reader = csv.DictReader(f, skipinitialspace=True)
+        fieldnames = tuple(name.strip() for name in (reader.fieldnames or ()))
 
         missing = set(_P2RANK_PREDICTIONS_HEADER) - set(fieldnames)
         if missing:
@@ -89,25 +102,32 @@ def _parse_predictions_csv(predictions_csv: Path) -> list[dict[str, str]]:
                 f"columns {sorted(missing)}; found columns {fieldnames}."
             )
 
-        return [{_k.strip(): _v.strip() for _k, _v in row.items()} for row in reader]
+        return [{k.strip(): v.strip() for k, v in row.items()} for row in reader]
 
 
-def _resolve_atom_coords(structure_path: Path) -> dict[int, tuple[float, float, float]]:
+def _index_structure(
+    structure_path: Path,
+) -> tuple[dict[int, tuple[float, float, float]], dict[ResidueKeyTuple, str]]:
     parsed = gemmi.read_structure(str(structure_path))
     coords_by_serial: dict[int, tuple[float, float, float]] = {}
+    resnames_by_key: dict[ResidueKeyTuple, str] = {}
 
-    for model in parsed:
-        for chain in model:
-            for residue in chain:
-                for atom in residue:
-                    coords_by_serial[atom.serial] = (
-                        atom.pos.x,
-                        atom.pos.y,
-                        atom.pos.z,
-                    )
-        break
+    if len(parsed) == 0:
+        return coords_by_serial, resnames_by_key
 
-    return coords_by_serial
+    for chain in parsed[0]:
+        for residue in chain:
+            if residue.seqid.num is not None:
+                key: ResidueKeyTuple = (
+                    chain.name,
+                    residue.seqid.num,
+                    residue.seqid.icode.strip(),
+                )
+                resnames_by_key[key] = residue.name
+            for atom in residue:
+                coords_by_serial[atom.serial] = (atom.pos.x, atom.pos.y, atom.pos.z)
+
+    return coords_by_serial, resnames_by_key
 
 
 def _radius_of_gyration(
@@ -123,10 +143,48 @@ def _radius_of_gyration(
     ) ** 0.5
 
 
+def _parse_lining_residues(
+    raw_residue_ids: str,
+    resnames_by_key: dict[ResidueKeyTuple, str],
+    member_id: str,
+    pocket_rank: str,
+) -> list[ResidueRef]:
+    residues: list[ResidueRef] = []
+    missing_tokens: list[str] = []
+
+    for token in raw_residue_ids.split():
+        match = _P2RANK_RESIDUE_TOKEN.match(token)
+        if not match:
+            raise RuntimeError(
+                f"Unrecognized p2rank residue_id token {token!r} "
+                f"for member {member_id!r}, pocket rank {pocket_rank}"
+            )
+        chain, resid_text, icode = match.groups()
+        resid = int(resid_text)
+        resname = resnames_by_key.get((chain, resid, icode))
+        if resname is None:
+            missing_tokens.append(token)
+            continue
+        residues.append(
+            ResidueRef(chain=chain, resid=resid, icode=icode, resname=resname)
+        )
+
+    if missing_tokens:
+        logger.warning(
+            "p2rank residue_ids not found in structure",
+            pocket_rank=pocket_rank,
+            member_id=member_id,
+            missing_tokens=missing_tokens,
+        )
+
+    return residues
+
+
 def _pocket_row_to_binding_site(
     row: dict[str, str],
     member_id: str,
     coords_by_serial: dict[int, tuple[float, float, float]],
+    resnames_by_key: dict[ResidueKeyTuple, str],
 ) -> BindingSite | None:
     pocket_rank = row["rank"]
     center = (
@@ -134,12 +192,12 @@ def _pocket_row_to_binding_site(
         float(row["center_y"]),
         float(row["center_z"]),
     )
-    surf_atom_ids = [int(_s) for _s in row["surf_atom_ids"].split()]
+    surf_atom_ids = [int(s) for s in row["surf_atom_ids"].split()]
 
     points = [
-        coords_by_serial[_serial]
-        for _serial in surf_atom_ids
-        if _serial in coords_by_serial
+        coords_by_serial[serial]
+        for serial in surf_atom_ids
+        if serial in coords_by_serial
     ]
 
     missing_count = len(surf_atom_ids) - len(points)
@@ -155,8 +213,19 @@ def _pocket_row_to_binding_site(
 
     if not points:
         logger.warning(
-            "no surf_atom_ids resolved to structure coordinates;"
-            " skipping (cannot compute radius)",
+            "no surf_atom_ids resolved to structure coordinates; "
+            "skipping (cannot compute radius)",
+            pocket_rank=pocket_rank,
+            member_id=member_id,
+        )
+        return None
+
+    lining_residues = _parse_lining_residues(
+        row["residue_ids"], resnames_by_key, member_id, pocket_rank
+    )
+    if not lining_residues:
+        logger.warning(
+            "no residue_ids resolved to structure residues; skipping pocket",
             pocket_rank=pocket_rank,
             member_id=member_id,
         )
@@ -165,11 +234,12 @@ def _pocket_row_to_binding_site(
     radius = _radius_of_gyration(points, center)
 
     return BindingSite(
-        schema_version="1.0.0",
+        schema_version=SCHEMA_VERSION,
         site_id=f"{member_id}:p2rank:{pocket_rank}",
         member_id=member_id,
         center=center,
         extent=Sphere(center=center, radius=radius),
+        lining_residues=lining_residues,
         pocket_score=float(row["score"]),
         provenance={
             "tool": "p2rank",
@@ -186,17 +256,16 @@ def _pockets_to_binding_sites(
 ) -> list[BindingSite]:
     rows = _parse_predictions_csv(predictions_csv)
     if not rows:
-        logger.warning(
-            "p2rank produced no predicted pockets",
-            member_id=member_id,
-        )
+        logger.warning("p2rank produced no predicted pockets", member_id=member_id)
         return []
 
-    coords_by_serial = _resolve_atom_coords(structure_path)
+    coords_by_serial, resnames_by_key = _index_structure(structure_path)
     binding_sites: list[BindingSite] = []
 
     for row in rows:
-        binding_site = _pocket_row_to_binding_site(row, member_id, coords_by_serial)
+        binding_site = _pocket_row_to_binding_site(
+            row, member_id, coords_by_serial, resnames_by_key
+        )
         if binding_site is not None:
             binding_sites.append(binding_site)
 
@@ -214,8 +283,8 @@ def _detect_binding_sites(
     if not local_input.is_file():
         raise RuntimeError(f"Structure file not found: {local_input}")
 
-    with tempfile.TemporaryDirectory(prefix="p2rank_") as _tmp:
-        workdir = Path(_tmp)
+    with tempfile.TemporaryDirectory(prefix="p2rank_") as tmp:
+        workdir = Path(tmp)
         predictions_csv = _run_p2rank(local_input, workdir)
         return _pockets_to_binding_sites(predictions_csv, local_input, member_id)
 
@@ -228,9 +297,9 @@ def _detect_binding_sites_ensemble(
     with ProcessPoolExecutor(max_workers=num_workers) as pool:
         futures = {
             pool.submit(
-                _detect_binding_sites, manifest, _member_id, ensemble_path
-            ): _member_id
-            for _member_id in manifest.members
+                _detect_binding_sites, manifest, member_id, ensemble_path
+            ): member_id
+            for member_id in manifest.members
         }
 
         for future in as_completed(futures):
@@ -262,9 +331,9 @@ def _get_all_binding_sites(
             output_path=output_path,
             num_members=num_members,
         )
-        with open(output_path, "r") as f:
+        with open(output_path) as f:
             raw_data = json.load(f)
-            return [BindingSite(**site) for site in raw_data]
+        return [BindingSite.model_validate(site) for site in raw_data]
 
     logger.info(
         "Detecting binding sites for ensemble",
@@ -275,12 +344,11 @@ def _get_all_binding_sites(
     )
 
     binding_sites = _detect_binding_sites_ensemble(manifest, ensemble_dir, num_workers)
-
-    binding_sites_dicts = [_b.to_dict() for _b in binding_sites]
+    binding_sites_dicts = [site.to_dict() for site in binding_sites]
 
     os.makedirs(os.path.dirname(output_path), exist_ok=True)
-    with open(output_path, "w") as _f:
-        json.dump(binding_sites_dicts, _f)
+    with open(output_path, "w") as f:
+        json.dump(binding_sites_dicts, f)
 
     _write_success_marker(output_path, num_members)
 
@@ -292,13 +360,9 @@ def _filter_binding_sites(
     ensemble_id: str,
     min_pocket_score: float,
 ) -> EnsembleBindingSites:
-
     filtered_sites = [
-        site
-        for site in all_sites
-        if site.pocket_score is not None and site.pocket_score >= min_pocket_score
+        site for site in all_sites if site.pocket_score >= min_pocket_score
     ]
-
     return EnsembleBindingSites(ensemble_id=ensemble_id, binding_sites=filtered_sites)
 
 
@@ -347,7 +411,7 @@ def detect_binding_sites(
     output_dir: str | None,
     min_pocket_score: float,
     num_workers: int,
-):
+) -> None:
     click.echo(f"Processing ensemble at {ensemble_path}...")
 
     ensemble_dir = Path(ensemble_path)
@@ -371,15 +435,15 @@ def detect_binding_sites(
         min_pocket_score=min_pocket_score,
     )
 
-    if not selected:
+    if not selected.binding_sites:
         raise click.ClickException(
             f"no binding sites in ensemble '{ensemble_id}' have "
             f"pocket_score >= {min_pocket_score}"
         )
 
     os.makedirs(os.path.dirname(filtered_output_path), exist_ok=True)
-    with open(filtered_output_path, "w") as _f:
-        json.dump(selected.to_dict(), _f)
+    with open(filtered_output_path, "w") as f:
+        json.dump(selected.to_dict(), f)
 
     logger.info(
         "Finished detecting and filtering binding sites", ensemble_path=ensemble_path

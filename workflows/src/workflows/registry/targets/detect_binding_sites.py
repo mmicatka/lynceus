@@ -7,8 +7,8 @@ from hera.workflows import DAG
 
 from workflows.config.core import WorkflowConfigs
 from workflows.config.templates import TemplateName
+from workflows.templates import detect_binding_sites_template
 from workflows.templates.builders import TemplateFactory
-from workflows.templates.targets import detect_binding_sites_template
 
 DETECT_BINDING_SITES_DAG = "detect-binding-sites-dag"
 

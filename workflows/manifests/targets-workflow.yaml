@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pgk2-10m-100k-valid-5-rounds-10k-targets-
+  generateName: p38a-dfg-ensemble-10m-targets-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -101,29 +101,29 @@ spec:
   - name: load-targets
     dag:
       tasks:
-      - name: download-pdbs-pgk2-single
+      - name: download-pdbs-mapk14-dfg
         template: download-pdbs
         arguments:
           parameters:
           - name: pdb_ids
-            value: 6IIU
+            value: 1A9U,1BL7,3ZYA,3HLL,4EH9,1KV2,9CJ5
           - name: base_path
             value: /mnt/lynceus
           - name: output_prefix
-            value: ensembles/PGK2_Single/pdbs
-      - name: generate-manifest-pgk2-single
-        depends: download-pdbs-pgk2-single
+            value: ensembles/MAPK14_DFG/pdbs
+      - name: generate-manifest-mapk14-dfg
+        depends: download-pdbs-mapk14-dfg
         template: generate-protein-ensemble-manifest
         arguments:
           parameters:
           - name: base_path
             value: /mnt/lynceus
           - name: input_path
-            value: ensembles/PGK2_Single/pdbs
+            value: ensembles/MAPK14_DFG/pdbs
           - name: output_path
-            value: ensembles/PGK2_Single/structures
+            value: ensembles/MAPK14_DFG/structures
           - name: ensemble_id
-            value: PGK2_Single
+            value: MAPK14_DFG
           - name: structure_glob
             value: '*'
   - name: detect-binding-sites
@@ -178,26 +178,112 @@ spec:
         mountPath: /mnt/lynceus
       resources:
         limits:
+          cpu: '8'
+          memory: 8Gi
+        requests:
+          cpu: '8'
+          memory: 8Gi
+  - name: detect-binding-sites-dag
+    dag:
+      tasks:
+      - name: detect-binding-sites-mapk14-dfg
+        template: detect-binding-sites
+        arguments:
+          parameters:
+          - name: ensemble_path
+            value: /mnt/lynceus/ensembles/MAPK14_DFG/structures
+          - name: ensemble_id
+            value: MAPK14_DFG
+          - name: output_dir
+            value: /mnt/lynceus/ensembles/MAPK14_DFG/binding_sites
+          - name: min_pocket_score
+            value: '10.0'
+  - name: deduplicate-binding-sites
+    volumes:
+    - name: lynceus
+      persistentVolumeClaim:
+        claimName: lynceus-pvc
+    inputs:
+      parameters:
+      - name: ensemble_path
+      - name: sites_file
+        default: 'null'
+      - name: output_path
+        default: 'null'
+      - name: jaccard_threshold
+        default: '0.5'
+      - name: consensus_fraction
+        default: '0.5'
+      - name: containment_threshold
+        default: '0.8'
+      - name: min_reference_coverage
+        default: '0.8'
+    retryStrategy:
+      limit: 3
+      retryPolicy: Always
+    script:
+      image: registry.nebula.lan:5000/lynceus/targets:0.1.0
+      imagePullPolicy: Always
+      source: |-
+        import os
+        import sys
+        sys.path.append(os.getcwd())
+        import json
+        try: consensus_fraction = json.loads(r'''{{inputs.parameters.consensus_fraction}}''')
+        except: consensus_fraction = r'''{{inputs.parameters.consensus_fraction}}'''
+        try: containment_threshold = json.loads(r'''{{inputs.parameters.containment_threshold}}''')
+        except: containment_threshold = r'''{{inputs.parameters.containment_threshold}}'''
+        try: ensemble_path = json.loads(r'''{{inputs.parameters.ensemble_path}}''')
+        except: ensemble_path = r'''{{inputs.parameters.ensemble_path}}'''
+        try: jaccard_threshold = json.loads(r'''{{inputs.parameters.jaccard_threshold}}''')
+        except: jaccard_threshold = r'''{{inputs.parameters.jaccard_threshold}}'''
+        try: min_reference_coverage = json.loads(r'''{{inputs.parameters.min_reference_coverage}}''')
+        except: min_reference_coverage = r'''{{inputs.parameters.min_reference_coverage}}'''
+        try: output_path = json.loads(r'''{{inputs.parameters.output_path}}''')
+        except: output_path = r'''{{inputs.parameters.output_path}}'''
+        try: sites_file = json.loads(r'''{{inputs.parameters.sites_file}}''')
+        except: sites_file = r'''{{inputs.parameters.sites_file}}'''
+
+        import subprocess
+        cmd = ['deduplicate-binding-sites', '--ensemble', str(ensemble_path), '--jaccard-threshold', str(jaccard_threshold), '--consensus-fraction', str(consensus_fraction), '--containment-threshold', str(containment_threshold), '--min-reference-coverage', str(min_reference_coverage)]
+        if sites_file is not None:
+            cmd.extend(['--sites-file', str(sites_file)])
+        if output_path is not None:
+            cmd.extend(['--output', str(output_path)])
+        subprocess.run(cmd, check=True)
+      command:
+      - python
+      volumeMounts:
+      - name: lynceus
+        mountPath: /mnt/lynceus
+      resources:
+        limits:
           cpu: '2'
           memory: 2Gi
         requests:
           cpu: '2'
           memory: 2Gi
-  - name: detect-binding-sites-dag
+  - name: deduplicate-binding-sites-dag
     dag:
       tasks:
-      - name: detect-binding-sites-pgk2-single
-        template: detect-binding-sites
+      - name: deduplicate-sites-mapk14-dfg
+        template: deduplicate-binding-sites
         arguments:
           parameters:
           - name: ensemble_path
-            value: /mnt/lynceus/ensembles/PGK2_Single/structures
-          - name: ensemble_id
-            value: PGK2_Single
-          - name: output_dir
-            value: /mnt/lynceus/ensembles/PGK2_Single/binding_sites
-          - name: min_pocket_score
-            value: '10.0'
+            value: /mnt/lynceus/ensembles/MAPK14_DFG/structures
+          - name: sites_file
+            value: /mnt/lynceus/ensembles/MAPK14_DFG/binding_sites/binding_sites_filtered.json
+          - name: output_path
+            value: /mnt/lynceus/ensembles/MAPK14_DFG/binding_sites/binding_sites_dedup.json
+          - name: jaccard_threshold
+            value: '0.5'
+          - name: consensus_fraction
+            value: '0.5'
+          - name: containment_threshold
+            value: '0.9'
+          - name: min_reference_coverage
+            value: '0.9'
   - name: main-dag
     dag:
       tasks:
@@ -206,3 +292,6 @@ spec:
       - name: detect-binding-sites
         depends: load-targets
         template: detect-binding-sites-dag
+      - name: deduplicate-binding-sites
+        depends: detect-binding-sites
+        template: deduplicate-binding-sites-dag

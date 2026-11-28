@@ -1,4 +1,5 @@
-# projects/targets/src/targets/resolve_binding_sites.py
+# projects/targets/src/targets/cli/resolve_binding_sites.py
+
 
 import json
 from pathlib import Path

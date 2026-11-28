@@ -11,11 +11,16 @@ nav = [
   { "System Architecture" = [
     "architecture/index.md",
     { "Candidates" = "architecture/candidates.md" },
+    { "Targets" = "architecture/targets.md" },
     { "Surrogate Model" = "architecture/surrogate.md" },
   ] },
   { "Usage" = "usage/index.md" },
   { "Results" = [
-    "metrics/candidates.md",
+    "results/index.md",
+    { "Candidates" = "results/candidates/index.md" },
+    { "Screens" = [
+      "results/screens/pgk2_single.md",
+    ] },
   ] },
 ]
 

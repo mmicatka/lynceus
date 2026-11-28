@@ -39,6 +39,7 @@ class TemplateName(StrEnum):
     VERIFY_SHARD_LAYOUT = "verify_shard_layout"
     DOWNLOAD_PDBS = "download_pdbs"
     GENERATE_PROTEIN_ENSEMBLE_MANIFEST = "generate_protein_ensemble_manifest"
+    DEDUPLICATE_BINDING_SITES = "deduplicate_binding_sites"
     DETECT_BINDING_SITES = "detect_binding_sites"
     RESOLVE_BINDING_SITES = "resolve_binding_sites"
     RUN_DOCKING = "run_docking"

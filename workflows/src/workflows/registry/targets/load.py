@@ -7,9 +7,8 @@ from hera.workflows import DAG
 
 from workflows.config.core import WorkflowConfigs
 from workflows.config.templates import TemplateName
-from workflows.templates import download_pdbs_template
+from workflows.templates import download_pdbs_template, generate_manifest_template
 from workflows.templates.builders import TemplateFactory
-from workflows.templates.targets import generate_manifest_template
 
 LOAD_TARGETS_DAG = "load-targets"
 

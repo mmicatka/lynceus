@@ -1,11 +1,13 @@
 # projects/targets/src/targets/models.py
 
 
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Self, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Point3 = tuple[float, float, float]
+
+UnitFraction = Annotated[float, Field(gt=0, le=1)]
 
 
 class _StrictModel(BaseModel):
@@ -29,7 +31,8 @@ BoundingVolume = Annotated[Union[PointCloud, Sphere], Field(discriminator="kind"
 class ResidueRef(_StrictModel):
     chain: str = Field(min_length=1)
     resid: int
-    resname: str | None = None
+    icode: str
+    resname: str = Field(min_length=1)
 
 
 class BindingSite(_StrictModel):
@@ -38,9 +41,9 @@ class BindingSite(_StrictModel):
     member_id: str = Field(min_length=1)
     center: Point3
     extent: BoundingVolume
+    lining_residues: list[ResidueRef] = Field(min_length=1)
+    pocket_score: float
     correspondence_cluster: str | None = None
-    lining_residues: list[ResidueRef] = Field(default_factory=list)
-    pocket_score: float | None = None
     weight: float | None = None
     provenance: dict[str, Any] = Field(default_factory=dict)
 
@@ -54,3 +57,37 @@ class EnsembleBindingSites(_StrictModel):
 
     def to_dict(self) -> dict[str, Any]:
         return self.model_dump(exclude_none=True, exclude_defaults=False)
+
+
+class DedupParameters(_StrictModel):
+    jaccard_threshold: UnitFraction
+    consensus_fraction: UnitFraction
+    containment_threshold: UnitFraction
+    min_reference_coverage: UnitFraction
+
+    @model_validator(mode="after")
+    def _validate_thresholds(self) -> Self:
+        if self.containment_threshold < self.jaccard_threshold:
+            raise ValueError(
+                "containment_threshold must be >= jaccard_threshold, got "
+                f"{self.containment_threshold} < {self.jaccard_threshold}"
+            )
+        return self
+
+
+class ClusterMember(_StrictModel):
+    member_id: str = Field(min_length=1)
+    source_site_id: str = Field(min_length=1)
+    center: Point3
+    pocket_score: float
+    weight: float
+
+
+class BindingSiteCluster(_StrictModel):
+    site_id: str = Field(min_length=1)
+    members: list[ClusterMember] = Field(min_length=1)
+    consensus_residues: list[int] = Field(min_length=1)
+    union_residues: list[int] = Field(min_length=1)
+    ensemble_weight: float
+    contains: list[str] = Field(default_factory=list)
+    contained_by: list[str] = Field(default_factory=list)

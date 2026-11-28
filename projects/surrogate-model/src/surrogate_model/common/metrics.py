@@ -29,9 +29,16 @@ def alpha_from_cutoff(
     return float(-np.log1p(-weight) / cutoff_fraction)
 
 
+BEDROC_ALPHA_TOP_20_PCT: float = 8.0  # Broad enrichment (~80% weight in top 20%)
+BEDROC_ALPHA_TOP_8_PCT: float = (
+    20.0  # Standard benchmark default (~80% weight in top 8%)
+)
 BEDROC_ALPHA_TOP_2_PCT: float = alpha_from_cutoff(0.02)  # ~80.5 (80% weight in top 2%)
 BEDROC_ALPHA_TOP_1_PCT: float = alpha_from_cutoff(0.01)  # ~160.9 (80% weight in top 1%)
+
 DEFAULT_BEDROC_ALPHAS: tuple[float, ...] = (
+    BEDROC_ALPHA_TOP_20_PCT,
+    BEDROC_ALPHA_TOP_8_PCT,
     BEDROC_ALPHA_TOP_2_PCT,
     BEDROC_ALPHA_TOP_1_PCT,
 )

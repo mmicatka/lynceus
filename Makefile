@@ -17,7 +17,7 @@ OUT_DIR ?= workflows/manifests
 PRIORITY ?=
 POD_PRIORITY_CLASS ?=
 
-.PHONY: build push build-* clean lint lint-python lint-argo generate generate-workflows submit-workflows run logs
+.PHONY: build push build-* clean lint lint-python lint-argo generate generate-workflows submit-workflows docs
 
 build-candidates:
 	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
@@ -71,3 +71,6 @@ lint: lint-python lint-argo lint-yaml
 clean:
 	rm -f $(OUT_DIR)/*.yaml
 	@echo "Cleaned up generated YAML files."
+
+docs:
+	uv run --group docs zensical serve
