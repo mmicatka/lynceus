@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pgk2-10m-test-100k-valid-20-rounds-1k-preprocess-candidates-
+  generateName: pgk2-625k-100k-valid-10-rounds-1k-preprocess-candidates-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -16,11 +16,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: candidates/10m-test/preprocessed/plan.manifest.json
+            value: candidates/625k/preprocessed/plan.manifest.json
           - name: expect
-            value: '{"preprocessed":true,"sample":"10m-test"}'
+            value: '{"preprocessed":true,"sample":"625k"}'
           - name: source_globs
-            value: '["candidates/10m-test/raw/*.parquet"]'
+            value: '["candidates/625k/raw/*.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
       - name: plan-preprocess
@@ -32,13 +32,13 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: input_prefix
-            value: candidates/10m-test/raw
+            value: candidates/625k/raw
           - name: source_glob
             value: '*.parquet'
           - name: output_file
             value: /tmp/manifest.json
           - name: persist_file
-            value: candidates/10m-test/preprocessed/plan.manifest.json
+            value: candidates/625k/preprocessed/plan.manifest.json
       - name: preprocess-shards-fanout
         depends: plan-preprocess
         template: preprocess-shards-fanout-dag
@@ -56,11 +56,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: candidates/10m-test/preprocessed/plan.manifest.json
+            value: candidates/625k/preprocessed/plan.manifest.json
           - name: output
-            value: candidates/10m-test/preprocessed/plan.manifest.json
+            value: candidates/625k/preprocessed/plan.manifest.json
           - name: fields
-            value: '{"preprocessed":true,"sample":"10m-test"}'
+            value: '{"preprocessed":true,"sample":"625k"}'
   - name: verify-manifest-preprocess-candidates
     volumes:
     - name: lynceus
@@ -243,6 +243,16 @@ spec:
         default: '10000'
       - name: chunk_size
         default: '25'
+      - name: num_raw_conformers
+        default: '32'
+      - name: max_conformers
+        default: '16'
+      - name: energy_window_kcal
+        default: '6.0'
+      - name: rmsd_threshold
+        default: '0.75'
+      - name: scratch_dir
+        default: 'null'
     retryStrategy:
       limit: 3
       retryPolicy: Always
@@ -260,20 +270,33 @@ spec:
         except: batch_size = r'''{{inputs.parameters.batch_size}}'''
         try: chunk_size = json.loads(r'''{{inputs.parameters.chunk_size}}''')
         except: chunk_size = r'''{{inputs.parameters.chunk_size}}'''
+        try: energy_window_kcal = json.loads(r'''{{inputs.parameters.energy_window_kcal}}''')
+        except: energy_window_kcal = r'''{{inputs.parameters.energy_window_kcal}}'''
         try: input_prefix = json.loads(r'''{{inputs.parameters.input_prefix}}''')
         except: input_prefix = r'''{{inputs.parameters.input_prefix}}'''
         try: manifest_prefix = json.loads(r'''{{inputs.parameters.manifest_prefix}}''')
         except: manifest_prefix = r'''{{inputs.parameters.manifest_prefix}}'''
+        try: max_conformers = json.loads(r'''{{inputs.parameters.max_conformers}}''')
+        except: max_conformers = r'''{{inputs.parameters.max_conformers}}'''
+        try: num_raw_conformers = json.loads(r'''{{inputs.parameters.num_raw_conformers}}''')
+        except: num_raw_conformers = r'''{{inputs.parameters.num_raw_conformers}}'''
         try: num_workers = json.loads(r'''{{inputs.parameters.num_workers}}''')
         except: num_workers = r'''{{inputs.parameters.num_workers}}'''
         try: output_prefix = json.loads(r'''{{inputs.parameters.output_prefix}}''')
         except: output_prefix = r'''{{inputs.parameters.output_prefix}}'''
+        try: rmsd_threshold = json.loads(r'''{{inputs.parameters.rmsd_threshold}}''')
+        except: rmsd_threshold = r'''{{inputs.parameters.rmsd_threshold}}'''
+        try: scratch_dir = json.loads(r'''{{inputs.parameters.scratch_dir}}''')
+        except: scratch_dir = r'''{{inputs.parameters.scratch_dir}}'''
         try: source = json.loads(r'''{{inputs.parameters.source}}''')
         except: source = r'''{{inputs.parameters.source}}'''
 
         import os
         import subprocess
-        subprocess.run(['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--chunk-size', str(chunk_size), '--num-workers', str(num_workers)], check=True)
+        cmd = ['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--chunk-size', str(chunk_size), '--num-workers', str(num_workers), '--num-raw-conformers', str(num_raw_conformers), '--max-conformers', str(max_conformers), '--energy-window-kcal', str(energy_window_kcal), '--rmsd-threshold', str(rmsd_threshold)]
+        if scratch_dir is not None:
+            cmd.extend(['--scratch-dir', scratch_dir])
+        subprocess.run(cmd, check=True)
       command:
       - python
       volumeMounts:
@@ -300,11 +323,11 @@ spec:
           - name: source
             value: '{{inputs.parameters.source}}'
           - name: input_prefix
-            value: candidates/10m-test/raw
+            value: candidates/625k/raw
           - name: output_prefix
-            value: candidates/10m-test/preprocessed/shards
+            value: candidates/625k/preprocessed/shards
           - name: manifest_prefix
-            value: candidates/10m-test/preprocessed/manifests
+            value: candidates/625k/preprocessed/manifests
     inputs:
       parameters:
       - name: source

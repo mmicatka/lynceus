@@ -16,7 +16,7 @@ from rdkit import Chem
 from lynceus_dock.common.types import DockingError, LigandRecord
 
 _ID_COL = "id"
-_SDF_COL = "conformer"
+_MOL_BINARY_COL = "mol_binary"
 _DEFAULT_BATCH_SIZE = 1024
 
 logger = get_lynceus_logger()
@@ -89,45 +89,43 @@ def count_ligand_rows(parquet_path: str | Path) -> int:
     return _open_parquet(parquet_path).metadata.num_rows
 
 
-def _mol_from_molblock(molblock: str) -> Chem.Mol:
-    mol = Chem.MolFromMolBlock(molblock, removeHs=False)
-    if mol is None:
-        raise LigandRecordReadError("Failed to parse conformer_sdf as a valid molblock")
-    return mol
+def _first_conformer_bytes(mol_bytes: bytes) -> bytes:
+    mol = _mol_from_bytes(mol_bytes)
+    if mol.GetNumConformers() == 0:
+        raise LigandRecordReadError("RDKit Mol contains zero conformers")
+    first_conf_id = mol.GetConformer().GetId()
+    return Chem.Mol(mol, confId=first_conf_id).ToBinary()
 
 
 def iter_ligand_records(
     parquet_path: str | Path,
     id_col: str = _ID_COL,
-    sdf_col: str = _SDF_COL,
+    mol_col: str = _MOL_BINARY_COL,
     batch_size: int = _DEFAULT_BATCH_SIZE,
 ) -> Iterator[LigandRecord]:
-    parquet_file = _open_parquet(parquet_path, (id_col, sdf_col))
+    parquet_file = _open_parquet(parquet_path, (id_col, mol_col))
 
     n_skipped_empty = 0
 
     for batch in parquet_file.iter_batches(
-        batch_size=batch_size, columns=[id_col, sdf_col]
+        batch_size=batch_size, columns=[id_col, mol_col]
     ):
         ids = batch.column(id_col).to_pylist()
-        molblocks = batch.column(sdf_col).to_pylist()
+        payloads = batch.column(mol_col).to_pylist()
 
-        for ligand_id, molblock in zip(ids, molblocks, strict=True):
-            if not molblock:
+        for ligand_id, payload in zip(ids, payloads, strict=True):
+            if not payload:
                 n_skipped_empty += 1
                 continue
 
-            mol = _mol_from_molblock(molblock)
-            yield LigandRecord(ligand_id=ligand_id, mol_bytes=mol.ToBinary())
+            yield LigandRecord(
+                ligand_id=ligand_id,
+                mol_bytes=_first_conformer_bytes(payload),
+            )
 
     if n_skipped_empty:
         logger.warning(
             "Rows skipped due to empty column",
             n_skipped=n_skipped_empty,
-            column=sdf_col,
-        )
-        logger.warning(
-            "%d row(s) skipped due to empty %s.",
-            n_skipped_empty,
-            sdf_col,
+            column=mol_col,
         )

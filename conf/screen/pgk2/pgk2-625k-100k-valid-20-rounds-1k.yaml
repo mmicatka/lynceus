@@ -1,7 +1,7 @@
 ---
-name: pgk2-10m-test-100k-valid-20-rounds-1k
+name: pgk2-625k-100k-valid-10-rounds-1k
 
-candidates: 10m-test
+candidates: 625k
 
 targets:
   ensembles:
@@ -30,5 +30,5 @@ filter:
       size: 100000
       seed: 1000
     samples_per_round: 1048
-    num_rounds: 20
+    num_rounds: 10
     top_fraction: 0.5
