@@ -14,6 +14,7 @@ from rdkit.Chem import (
     MolToSmiles,
     RemoveHs,
     rdMolAlign,
+    rdMolDescriptors,
 )
 
 # Silence RDKit stderr warnings; parse/embed failures are handled explicitly.
@@ -23,6 +24,9 @@ MAX_PROTONATION_VARIANTS = 4
 EMBED_SEED = 1000
 EMBED_MAX_ITERS = 50
 OPTIMIZE_MAX_ITERS = 200
+MIN_RAW_CONFORMERS = 12
+RAW_CONFS_PER_ROTATABLE_BOND = 8
+PRE_PRUNE_RMSD_THRESHOLD = 0.35
 
 # RT at 298.15 K in kcal/mol
 GAS_CONSTANT_RT_298K = 0.00198720425864083 * 298.15
@@ -34,6 +38,9 @@ class ConformerConfig:
     max_conformers: int = 16
     energy_window_kcal: float = 6.0
     rmsd_threshold: float = 0.75
+    min_raw_conformers: int = MIN_RAW_CONFORMERS
+    raw_confs_per_rotatable_bond: int = RAW_CONFS_PER_ROTATABLE_BOND
+    pre_prune_rmsd_threshold: float = PRE_PRUNE_RMSD_THRESHOLD
     max_protonation_variants: int = MAX_PROTONATION_VARIANTS
     embed_seed: int = EMBED_SEED
     embed_max_iters: int = EMBED_MAX_ITERS
@@ -62,9 +69,18 @@ def build_embed_params(config: ConformerConfig) -> AllChem.EmbedParameters:
     params = AllChem.ETKDGv3()
     params.randomSeed = config.embed_seed
     params.maxIterations = config.embed_max_iters
-    params.pruneRmsThresh = -1.0  # Prune explicitly after force-field minimization
+    params.pruneRmsThresh = config.pre_prune_rmsd_threshold
     params.numThreads = 1
     return params
+
+
+def _target_raw_conformers(mol: Mol, config: ConformerConfig) -> int:
+    num_rot = rdMolDescriptors.CalcNumRotatableBonds(mol)
+    scaled = max(
+        config.min_raw_conformers,
+        num_rot * config.raw_confs_per_rotatable_bond,
+    )
+    return min(config.num_raw_conformers, scaled)
 
 
 def standardize_protonation(smiles: str, max_variants: int) -> tuple[Mol | None, str]:
@@ -171,6 +187,8 @@ def generate_ligand_ensemble(
     if base_mol is None:
         return EMPTY_CONFORMER_RESULT
 
+    raw_confs = _target_raw_conformers(base_mol, config)
+
     try:
         mol_with_hs = AddHs(base_mol)
     except Exception:
@@ -178,7 +196,7 @@ def generate_ligand_ensemble(
 
     conf_ids = AllChem.EmbedMultipleConfs(
         mol_with_hs,
-        numConfs=config.num_raw_conformers,
+        numConfs=raw_confs,
         params=embed_params,
     )
     if not conf_ids:

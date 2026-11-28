@@ -41,7 +41,7 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
     return output_path.is_file() and manifest.exists_superset()
 
 
-@click.command("generate_conformers")
+@click.command("preprocess_candidate_shard")
 @click.option(
     "--source-root",
     required=True,

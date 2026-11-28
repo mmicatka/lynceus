@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: ptprb-10m-100k-valid-5-rounds-10k-candidates-sample-
+  generateName: p38a-dfg-ensemble-250k-10k-20-1k-candidates-sample-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -534,9 +534,9 @@ spec:
           - name: source_prefix
             value: candidates/raw/shards/merged
           - name: parquet_prefix
-            value: candidates/10m/raw/
+            value: candidates/250k/raw/
           - name: num_samples
-            value: '19531'
+            value: '488'
   - name: subsample-candidates
     volumes:
     - name: lynceus

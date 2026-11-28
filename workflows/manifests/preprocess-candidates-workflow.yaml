@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: ptprb-10m-100k-valid-5-rounds-10k-preprocess-candidates-
+  generateName: pgk2-10m-test-100k-valid-20-rounds-1k-preprocess-candidates-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -16,11 +16,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: candidates/10m/preprocessed/plan.manifest.json
+            value: candidates/10m-test/preprocessed/plan.manifest.json
           - name: expect
-            value: '{"preprocessed":true,"sample":"10m"}'
+            value: '{"preprocessed":true,"sample":"10m-test"}'
           - name: source_globs
-            value: '["candidates/10m/raw/*.parquet"]'
+            value: '["candidates/10m-test/raw/*.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
       - name: plan-preprocess
@@ -32,13 +32,13 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: input_prefix
-            value: candidates/10m/raw
+            value: candidates/10m-test/raw
           - name: source_glob
             value: '*.parquet'
           - name: output_file
             value: /tmp/manifest.json
           - name: persist_file
-            value: candidates/10m/preprocessed/plan.manifest.json
+            value: candidates/10m-test/preprocessed/plan.manifest.json
       - name: preprocess-shards-fanout
         depends: plan-preprocess
         template: preprocess-shards-fanout-dag
@@ -56,11 +56,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: candidates/10m/preprocessed/plan.manifest.json
+            value: candidates/10m-test/preprocessed/plan.manifest.json
           - name: output
-            value: candidates/10m/preprocessed/plan.manifest.json
+            value: candidates/10m-test/preprocessed/plan.manifest.json
           - name: fields
-            value: '{"preprocessed":true,"sample":"10m"}'
+            value: '{"preprocessed":true,"sample":"10m-test"}'
   - name: verify-manifest-preprocess-candidates
     volumes:
     - name: lynceus
@@ -300,11 +300,11 @@ spec:
           - name: source
             value: '{{inputs.parameters.source}}'
           - name: input_prefix
-            value: candidates/10m/raw
+            value: candidates/10m-test/raw
           - name: output_prefix
-            value: candidates/10m/preprocessed/shards
+            value: candidates/10m-test/preprocessed/shards
           - name: manifest_prefix
-            value: candidates/10m/preprocessed/manifests
+            value: candidates/10m-test/preprocessed/manifests
     inputs:
       parameters:
       - name: source
