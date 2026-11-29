@@ -20,6 +20,7 @@ from workflows.config.storage import BasedPrefixGroup, PrefixGroup
 class CandidateFeature(StrEnum):
     ATOM_PAIR = "atom_pair"
     AUTOCORR = "autocorr"
+    CONFORMER_3D = "conformer_3d"
     DESCRIPTORS = "descriptors"
     ECFP = "ecfp"
     FUNCTIONAL_GROUPS = "functional_groups"

@@ -4,13 +4,13 @@
 MOLECULAR_FEATURES = [
     "atom_pair",
     "autocorr",
+    "conformer_3d",
     "descriptors",
     "ecfp",
     "functional_groups",
     "morse",
     "rdf",
     "topological_torsion",
-    "unimol2",
     "usrcat",
     "whim",
 ]

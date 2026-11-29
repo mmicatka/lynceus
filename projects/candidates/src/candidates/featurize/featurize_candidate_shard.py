@@ -2,12 +2,15 @@
 
 
 import datetime
+import json
 import os
 import time
 from concurrent.futures import Future, ProcessPoolExecutor
 from pathlib import Path
+from typing import Sequence
 
 import click
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from lynceus_core.cli import NumWorkers
@@ -22,7 +25,6 @@ from candidates.featurize.generators.feature_generator import (
     FeatureChunk,
     FeatureGenerator,
 )
-from candidates.featurize.generators.unimol2 import attach_boltzmann_weights
 from candidates.preprocess.shard_processor import (
     BOLTZMANN_WEIGHTS_COLUMN,
     ENERGIES_COLUMN,
@@ -93,6 +95,28 @@ def _chunk_list(input_list: list, size: int):
         yield input_list[i : i + size]
 
 
+def _attach_boltzmann_weights(
+    mol: Mol,
+    weights: Sequence[float] | None,
+) -> Mol:
+    n_confs = mol.GetNumConformers()
+    if n_confs == 0:
+        return mol
+
+    if weights is not None and len(weights) == n_confs:
+        arr = np.asarray(weights, dtype=np.float64)
+        total = float(arr.sum())
+        norm = (arr / total) if total > 0 else np.full(n_confs, 1.0 / n_confs)
+    else:
+        norm = np.full(n_confs, 1.0 / n_confs)
+
+    for cid, w in enumerate(norm):
+        mol.GetConformer(cid).SetDoubleProp("boltzmann_weight", float(w))
+
+    mol.SetProp("_boltzmann_weights", json.dumps(norm.tolist()))
+    return mol
+
+
 def _deserialize_mol(
     mol_binary: bytes | None,
     weights: list[float] | None = None,
@@ -109,7 +133,7 @@ def _deserialize_mol(
 
     if mol is None or mol.GetNumConformers() == 0:
         return None
-    return attach_boltzmann_weights(mol, weights)
+    return _attach_boltzmann_weights(mol, weights)
 
 
 def _deserialize_chunk(

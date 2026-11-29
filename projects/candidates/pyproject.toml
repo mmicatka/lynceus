@@ -5,20 +5,16 @@ description = "Add your description here"
 authors = [{ name = "Mike Micatka", email = "mike.micatka@gmail.com" }]
 requires-python = ">=3.14"
 dependencies = [
-    "addict>=2.4.0",
     "click>=8.4.2",
     "dimorphite-dl",
     "duckdb>=1.5.4",
     "huggingface-hub>=1.33.0",
-    "joblib>=1.6.0",
     "lynceus-core",
-    "omegaconf>=2.4.0",
     "pyarrow>=24.0.0",
     "rdkit>=2026.3.5",
     "scikit-fingerprints>=2.1.0",
     "structlog>=26.1.0",
     "torch>=2.15.0",
-    "tqdm>=4.70.1",
 ]
 
 [project.scripts]

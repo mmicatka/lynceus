@@ -1,8 +1,10 @@
 ---
 x-defs:
   images:
-    candidates: &candidates_image
-      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+    candidates_cpu: &candidates_cpu_image
+      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
+    candidates_gpu: &candidates_gpu_image
+      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-gpu
     targets: &targets_image
       reference: registry.nebula.lan:5000/lynceus/targets:0.1.0
     surrogate: &surrogate_image
@@ -58,67 +60,84 @@ templates:
   ##### Candidates #####
   plan_shard_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   verify_shard_layout:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   verify_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   update_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   shard_candidates:
     resources: *med_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
     scratch: *scratch_50gb
 
   merge_shards:
     resources: *med_cpu_high_ram
-    image: *candidates_image
+    image: *candidates_cpu_image
     scratch: *scratch_50gb
 
   subsample_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   plan_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   verify_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   update_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   preprocess_candidate_shard:
     resources: *med_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
     scratch: *scratch_50gb
 
   plan_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   verify_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   update_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_image
+    image: *candidates_cpu_image
 
   featurize_candidate_shard:
-    resources: *med_cpu
-    image: *candidates_image
+    image: *candidates_gpu_image
     scratch: *scratch_50gb
+    resources:
+      requests:
+        cpu: "12"
+        memory: 12Gi
+      limits:
+        cpu: "12"
+        memory: 12Gi
+      gpu: 1
+    env:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    node_selector:
+      nvidia.com/gpu.present: "true"
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    runtime_class_name: nvidia
 
   ##### Targets #####
   download_pdbs:

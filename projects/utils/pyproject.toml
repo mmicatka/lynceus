@@ -10,6 +10,7 @@ dependencies = ["click>=8.5.0", "pyarrow>=26.0.0"]
 
 [project.scripts]
 slice-parquet = "utils:slice_parquet"
+split-parquet = "utils:split_parquet"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

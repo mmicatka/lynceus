@@ -25,6 +25,7 @@ filter:
       - topological_torsion
       - usrcat
       - whim
+      - conformer_3d
     random_seed: 1000
     validation:
       size: 100000
