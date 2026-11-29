@@ -16,6 +16,7 @@ from .morse import MORSEFeature
 from .pharmacophore_3d import Pharmacophore3dFeature
 from .rdf import RDFFeature
 from .topological_torsion import TopologicalTorsionFeature
+from .unimol2 import UniMol2Feature
 from .usrcat import USRCATFeature
 from .whim import WHIMFeature
 
@@ -33,6 +34,7 @@ __all__ = [
     "Pharmacophore3dFeature",
     "RDFFeature",
     "TopologicalTorsionFeature",
+    "UniMol2Feature",
     "USRCATFeature",
     "WHIMFeature",
     # utils
@@ -53,6 +55,7 @@ _FEATURE_CLASSES: list[Type[FeatureGenerator]] = [
     Pharmacophore3dFeature,
     RDFFeature,
     TopologicalTorsionFeature,
+    UniMol2Feature,
     USRCATFeature,
     WHIMFeature,
 ]

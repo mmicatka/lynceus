@@ -10,6 +10,7 @@ MOLECULAR_FEATURES = [
     "morse",
     "rdf",
     "topological_torsion",
+    "unimol2",
     "usrcat",
     "whim",
 ]

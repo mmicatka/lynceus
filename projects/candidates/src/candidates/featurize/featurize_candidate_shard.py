@@ -22,6 +22,13 @@ from candidates.featurize.generators.feature_generator import (
     FeatureChunk,
     FeatureGenerator,
 )
+from candidates.featurize.generators.unimol2 import attach_boltzmann_weights
+from candidates.preprocess.shard_processor import (
+    BOLTZMANN_WEIGHTS_COLUMN,
+    ENERGIES_COLUMN,
+    MOL_BINARY_COLUMN,
+    STANDARDIZED_SMILES_COLUMN,
+)
 
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -34,14 +41,18 @@ RUN_TIME_KEY = "run_time"
 NUM_ROWS_KEY = "num_rows"
 MANIFEST_FILE_SUFFIX = ".manifest.json"
 MAX_TASKS_PER_CHILD = 100
-DROPPED_COLUMNS = ["conformer", "smiles"]
+DROPPED_COLUMNS = [
+    "conformer",
+    "smiles",
+    STANDARDIZED_SMILES_COLUMN,
+    MOL_BINARY_COLUMN,
+    ENERGIES_COLUMN,
+    BOLTZMANN_WEIGHTS_COLUMN,
+]
 
 logger = get_lynceus_logger()
 
-# RDKit prints a lot of low-level parsing warnings to stderr by default;
-# we handle/report parse failures ourselves, so silence RDKit's own logger.
 rdBase.DisableLog("rdApp.*")
-
 
 _WORKER_GENERATORS: dict[str, FeatureGenerator] | None = None
 
@@ -82,34 +93,78 @@ def _chunk_list(input_list: list, size: int):
         yield input_list[i : i + size]
 
 
-def _parse_conformers(conformers: list[str]) -> list[Mol | None]:
+def _deserialize_mol(
+    mol_binary: bytes | None,
+    weights: list[float] | None = None,
+    fallback_molblock: str | None = None,
+) -> Mol | None:
+    mol: Mol | None = None
+    if mol_binary:
+        try:
+            mol = Mol(mol_binary)  # type: ignore[arg-type]
+        except Exception:
+            mol = None
+    elif fallback_molblock:
+        mol = MolFromMolBlock(fallback_molblock, removeHs=False)
+
+    if mol is None or mol.GetNumConformers() == 0:
+        return None
+    return attach_boltzmann_weights(mol, weights)
+
+
+def _deserialize_chunk(
+    chunk: list[tuple[bytes | None, list[float] | None, str | None]],
+) -> list[Mol | None]:
     return [
-        MolFromMolBlock(conformer, removeHs=False) if conformer else None
-        for conformer in conformers
+        _deserialize_mol(mol_binary, weights, fallback)
+        for mol_binary, weights, fallback in chunk
     ]
 
 
-def _generate_feature_chunk(
-    generator_name: str, conformer_chunk: list[str]
+def _generate_cpu_chunk(
+    generator_name: str,
+    chunk: list[tuple[bytes | None, list[float] | None, str | None]],
 ) -> FeatureChunk:
     if _WORKER_GENERATORS is None:
         raise RuntimeError("worker not initialized: _WORKER_GENERATORS is None")
     return _WORKER_GENERATORS[generator_name].generate_feature_chunk(
-        _parse_conformers(conformer_chunk)
+        _deserialize_chunk(chunk)
     )
 
 
-def _submit_chunks(
+def _extract_input_rows(
+    batch: pa.RecordBatch,
+) -> list[tuple[bytes | None, list[float] | None, str | None]]:
+    col_names = set(batch.schema.names)
+    binaries = (
+        batch[MOL_BINARY_COLUMN].to_pylist()
+        if MOL_BINARY_COLUMN in col_names
+        else [None] * batch.num_rows
+    )
+    weights = (
+        batch[BOLTZMANN_WEIGHTS_COLUMN].to_pylist()
+        if BOLTZMANN_WEIGHTS_COLUMN in col_names
+        else [None] * batch.num_rows
+    )
+    fallbacks = (
+        batch["conformer"].to_pylist()
+        if "conformer" in col_names
+        else [None] * batch.num_rows
+    )
+    return list(zip(binaries, weights, fallbacks))
+
+
+def _submit_cpu_chunks(
     executor: ProcessPoolExecutor,
-    feature_generators: list[FeatureGenerator],
-    chunks: list[list[str]],
+    cpu_generators: list[FeatureGenerator],
+    chunks: list[list[tuple[bytes | None, list[float] | None, str | None]]],
 ) -> dict[str, list[Future[FeatureChunk]]]:
     return {
         generator.name: [
-            executor.submit(_generate_feature_chunk, generator.name, chunk)
+            executor.submit(_generate_cpu_chunk, generator.name, chunk)
             for chunk in chunks
         ]
-        for generator in feature_generators
+        for generator in cpu_generators
     }
 
 
@@ -119,15 +174,32 @@ def _process_batch(
     chunk_size: int,
     executor: ProcessPoolExecutor,
 ) -> pa.RecordBatch:
-    chunks = list(_chunk_list(batch["conformer"].to_pylist(), chunk_size))
-    pending = _submit_chunks(executor, feature_generators, chunks)
+    cpu_generators = [g for g in feature_generators if g.device == "cpu"]
+    gpu_generators = [g for g in feature_generators if g.device == "gpu"]
 
-    base = batch.drop_columns(DROPPED_COLUMNS)
+    rows = _extract_input_rows(batch)
+    chunks = list(_chunk_list(rows, chunk_size))
+    pending_cpu = _submit_cpu_chunks(executor, cpu_generators, chunks)
+
+    gpu_chunks_by_name: dict[str, list[FeatureChunk]] = {}
+    if gpu_generators:
+        batch_mols = _deserialize_chunk(rows)
+        for generator in gpu_generators:
+            gpu_chunks_by_name[generator.name] = [
+                generator.generate_feature_chunk(batch_mols)
+            ]
+
+    drop_cols = [c for c in DROPPED_COLUMNS if c in batch.schema.names]
+    base = batch.drop_columns(drop_cols)
     arrays = list(base.columns)
     names = list(base.schema.names)
 
     for generator in feature_generators:
-        results = [future.result() for future in pending.pop(generator.name)]
+        results = (
+            [future.result() for future in pending_cpu.pop(generator.name)]
+            if generator.device == "cpu"
+            else gpu_chunks_by_name[generator.name]
+        )
         for field_name, array in generator.to_columns(results):
             arrays.append(array)
             names.append(field_name)
@@ -138,7 +210,7 @@ def _process_batch(
 def _expected_schema_fields(
     input_schema: pa.Schema, feature_generators: list[FeatureGenerator]
 ) -> set[str]:
-    field_names = set(input_schema.names)
+    field_names = set(input_schema.names) - set(DROPPED_COLUMNS)
     for generator in feature_generators:
         field_names.update(name for name, _ in generator.output_fields())
     return field_names
@@ -148,20 +220,20 @@ def _write_feature_file(
     input_path: str,
     output_file: Path,
     feature_generators: list[FeatureGenerator],
-    features: list[str],
     batch_size: int,
     chunk_size: int,
     num_workers: int,
 ) -> None:
     parquet_file = pq.ParquetFile(input_path)
     num_rows = parquet_file.metadata.num_rows
+    cpu_names = [g.name for g in feature_generators if g.device == "cpu"]
     writer = None
 
     try:
         with ProcessPoolExecutor(
             max_workers=num_workers,
             initializer=_init_worker,
-            initargs=(features,),
+            initargs=(cpu_names,),
             max_tasks_per_child=MAX_TASKS_PER_CHILD,
         ) as executor:
             for i, batch in enumerate(parquet_file.iter_batches(batch_size=batch_size)):
@@ -190,7 +262,6 @@ def _generate_via_staged_output(
     input_path: str,
     output_path: Path,
     feature_generators: list[FeatureGenerator],
-    features: list[str],
     batch_size: int,
     chunk_size: int,
     num_workers: int,
@@ -205,7 +276,6 @@ def _generate_via_staged_output(
             input_path,
             local_output / output_path.name,
             feature_generators,
-            features,
             batch_size,
             chunk_size,
             num_workers,
@@ -243,7 +313,7 @@ def _generate_via_staged_output(
 @click.option(
     "--batch-size",
     "batch_size",
-    default=10_000,
+    default=2_500,
     type=click.IntRange(min=1),
     show_default=True,
     help="Parquet read batch size.",
@@ -341,7 +411,6 @@ def featurize_candidate_shard(
         input_path,
         Path(output_path),
         feature_generators,
-        feature_names,
         batch_size,
         chunk_size,
         num_workers,
