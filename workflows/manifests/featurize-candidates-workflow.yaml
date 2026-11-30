@@ -245,6 +245,8 @@ spec:
       - name: features
       - name: num_workers
         default: auto
+      - name: checkpoint_path
+        default: 'null'
     nodeSelector:
       nvidia.com/gpu.present: 'true'
     retryStrategy:
@@ -260,6 +262,8 @@ spec:
         import json
         try: base_path = json.loads(r'''{{inputs.parameters.base_path}}''')
         except: base_path = r'''{{inputs.parameters.base_path}}'''
+        try: checkpoint_path = json.loads(r'''{{inputs.parameters.checkpoint_path}}''')
+        except: checkpoint_path = r'''{{inputs.parameters.checkpoint_path}}'''
         try: features = json.loads(r'''{{inputs.parameters.features}}''')
         except: features = r'''{{inputs.parameters.features}}'''
         try: input_prefix = json.loads(r'''{{inputs.parameters.input_prefix}}''')
@@ -276,6 +280,9 @@ spec:
         import os
         import subprocess
         cmd = ['featurize-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--num-workers', str(num_workers)]
+        if checkpoint_path is not None:
+            resolved_checkpoint = checkpoint_path if os.path.isabs(checkpoint_path) else os.path.join(base_path, checkpoint_path)
+            cmd.extend(['--checkpoint-path', resolved_checkpoint])
         for feature in features:
             cmd.extend(['--features', feature])
         subprocess.run(cmd, check=True)
@@ -321,6 +328,8 @@ spec:
             value: '["atom_pair", "autocorr", "conformer_3d", "descriptors", "ecfp",
               "functional_groups", "morse", "rdf", "topological_torsion", "usrcat",
               "whim"]'
+          - name: checkpoint_path
+            value: candidates/features/conformer_3d_encoder/conformer_3d_encoder_v1.pt
     inputs:
       parameters:
       - name: source

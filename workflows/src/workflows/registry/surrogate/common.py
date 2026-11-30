@@ -1,7 +1,6 @@
 # workflows/src/workflows/registry/surrogate/common.py
 
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -9,10 +8,6 @@ from typing import Any
 from hera.workflows import Task
 
 TaskFactory = Callable[..., Task]
-
-
-def _per_shard(total: int, num_shards: int) -> int:
-    return math.ceil(total / num_shards)
 
 
 @dataclass(frozen=True)
@@ -41,11 +36,12 @@ class SampleSpec:
     def plan_arguments(self) -> dict[str, Any]:
         return {} if self.model_path is None else {"model_path": self.model_path}
 
-    def shard_arguments(self, num_shards: int) -> dict[str, Any]:
+    def shard_arguments(self, num_shards: int | str) -> dict[str, Any]:
         return {
             "seed": self.seed,
-            "num_random": _per_shard(self.num_random, num_shards),
-            "num_top": _per_shard(self.num_top, num_shards),
+            "num_random": self.num_random,
+            "num_top": self.num_top,
+            "num_shards": num_shards,
             "model_path": self.model_path or "",
             "exclude_inputs": list(self.exclude_inputs),
         }

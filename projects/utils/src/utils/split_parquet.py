@@ -29,7 +29,6 @@ import pyarrow.parquet as pq
 def split_parquet(
     input_path: Path, output_dir: Path, num_rows: int, prefix: str | None
 ) -> None:
-    """Split INPUT_PATH into multiple Parquet files of up to NUM_ROWS each in OUTPUT_DIR."""
     output_dir.mkdir(parents=True, exist_ok=True)
     file_prefix = prefix or input_path.stem
 

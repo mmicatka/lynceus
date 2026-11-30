@@ -82,7 +82,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -142,7 +142,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -190,7 +190,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -257,7 +257,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os

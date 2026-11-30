@@ -45,26 +45,32 @@ def surrogate_sample_template(
     seed: int,
     num_random: int,
     num_top: int,
+    num_shards: int,
     model_path: str,
     exclude_inputs: list[str],
 ) -> None:
+    import math
     import os
     import subprocess
+
+    shard_name = os.path.basename(source)
+    per_shard_random = math.ceil(num_random / num_shards)
+    per_shard_top = math.ceil(num_top / num_shards)
 
     command = [
         "surrogate-sample",
         "--source-root",
         base_path,
         "--featurized-input",
-        os.path.join(base_path, featurized_input_prefix, source),
+        os.path.join(base_path, featurized_input_prefix, shard_name),
         "--preprocessed-input",
-        os.path.join(base_path, preprocessed_input_prefix, source),
+        os.path.join(base_path, preprocessed_input_prefix, shard_name),
         "--output",
-        os.path.join(base_path, output_prefix, source),
+        os.path.join(base_path, output_prefix, shard_name),
         "--num-random",
-        str(num_random),
+        str(per_shard_random),
         "--num-top",
-        str(num_top),
+        str(per_shard_top),
         "--seed",
         str(seed),
     ]
