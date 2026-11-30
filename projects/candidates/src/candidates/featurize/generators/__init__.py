@@ -60,6 +60,6 @@ _FEATURE_CLASSES: list[Type[FeatureGenerator]] = [
     WHIMFeature,
 ]
 
-FEATURE_GENERATOR_REGISTRY: dict[str, Callable[[], FeatureGenerator]] = {
+FEATURE_GENERATOR_REGISTRY: dict[str, Callable[..., FeatureGenerator]] = {
     cls.name: cls for cls in _FEATURE_CLASSES
 }

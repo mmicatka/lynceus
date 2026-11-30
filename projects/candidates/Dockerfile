@@ -35,6 +35,4 @@ WORKDIR /app/projects/candidates
 
 RUN uv pip install --system .
 
-ENV CONFORMER_3D_ARTIFACT_PATH=/app/projects/candidates/checkpoints/conformer_3d_encoder_proto.pt
-
 ENTRYPOINT []
