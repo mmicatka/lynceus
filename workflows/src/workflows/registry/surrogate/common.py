@@ -36,12 +36,11 @@ class SampleSpec:
     def plan_arguments(self) -> dict[str, Any]:
         return {} if self.model_path is None else {"model_path": self.model_path}
 
-    def shard_arguments(self, num_shards: int | str) -> dict[str, Any]:
+    def shard_arguments(self) -> dict[str, Any]:
         return {
             "seed": self.seed,
             "num_random": self.num_random,
             "num_top": self.num_top,
-            "num_shards": num_shards,
             "model_path": self.model_path or "",
             "exclude_inputs": list(self.exclude_inputs),
         }

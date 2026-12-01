@@ -249,7 +249,6 @@ spec:
       - name: seed
       - name: num_random
       - name: num_top
-      - name: num_shards
       - name: model_path
       - name: exclude_inputs
     retryStrategy:
@@ -273,8 +272,6 @@ spec:
         except: model_path = r'''{{inputs.parameters.model_path}}'''
         try: num_random = json.loads(r'''{{inputs.parameters.num_random}}''')
         except: num_random = r'''{{inputs.parameters.num_random}}'''
-        try: num_shards = json.loads(r'''{{inputs.parameters.num_shards}}''')
-        except: num_shards = r'''{{inputs.parameters.num_shards}}'''
         try: num_top = json.loads(r'''{{inputs.parameters.num_top}}''')
         except: num_top = r'''{{inputs.parameters.num_top}}'''
         try: output_prefix = json.loads(r'''{{inputs.parameters.output_prefix}}''')
@@ -286,13 +283,9 @@ spec:
         try: source = json.loads(r'''{{inputs.parameters.source}}''')
         except: source = r'''{{inputs.parameters.source}}'''
 
-        import math
         import os
         import subprocess
-        shard_name = os.path.basename(source)
-        per_shard_random = math.ceil(num_random / num_shards)
-        per_shard_top = math.ceil(num_top / num_shards)
-        command = ['surrogate-sample', '--source-root', base_path, '--featurized-input', os.path.join(base_path, featurized_input_prefix, shard_name), '--preprocessed-input', os.path.join(base_path, preprocessed_input_prefix, shard_name), '--output', os.path.join(base_path, output_prefix, shard_name), '--num-random', str(per_shard_random), '--num-top', str(per_shard_top), '--seed', str(seed)]
+        command = ['surrogate-sample', '--source-root', base_path, '--featurized-input', os.path.join(base_path, featurized_input_prefix, source), '--preprocessed-input', os.path.join(base_path, preprocessed_input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--num-random', str(num_random), '--num-top', str(num_top), '--seed', str(seed)]
         if model_path:
             command += ['--model', os.path.join(base_path, model_path)]
         for pattern in exclude_inputs:
@@ -545,7 +538,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.plan.json
       - name: check-sampled
         depends: plan-sources
         template: verify-manifest-surrogate
@@ -554,11 +547,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"model_path":"","num_random":1048,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"sampled":true,"seed":1001}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"model_path":"","num_random":1048,"num_top":0,"sampled":true,"seed":1001}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
@@ -570,11 +563,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"merged":true,"model_path":"","num_random":1048,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"seed":1001}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"merged":true,"model_path":"","num_random":1048,"num_top":0,"seed":1001}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
@@ -582,7 +575,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -601,8 +594,6 @@ spec:
             value: '1048'
           - name: num_top
             value: '0'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: ''
           - name: exclude_inputs
@@ -616,11 +607,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"model_path":"","num_random":1048,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"sampled":true,"seed":1001}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet"],"model_path":"","num_random":1048,"num_top":0,"sampled":true,"seed":1001}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -642,9 +633,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -665,7 +656,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib
       - name: check-sampled
@@ -676,11 +667,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1002}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1002}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"]'
@@ -694,11 +685,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1002}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_top":524,"seed":1002}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"]'
@@ -708,7 +699,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -727,8 +718,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib
           - name: exclude_inputs
@@ -743,11 +732,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1002}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_0.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1002}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -769,9 +758,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -792,7 +781,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib
       - name: check-sampled
@@ -803,11 +792,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1003}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1003}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -822,11 +811,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1003}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_top":524,"seed":1003}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -837,7 +826,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -856,8 +845,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib
           - name: exclude_inputs
@@ -873,11 +860,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1003}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_1.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1003}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -899,9 +886,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -922,7 +909,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib
       - name: check-sampled
@@ -933,11 +920,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1004}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1004}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -953,11 +940,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1004}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_top":524,"seed":1004}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -969,7 +956,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -988,8 +975,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib
           - name: exclude_inputs
@@ -1006,11 +991,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1004}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_2.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1004}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1032,9 +1017,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1055,7 +1040,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib
       - name: check-sampled
@@ -1066,11 +1051,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1005}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1005}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1087,11 +1072,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1005}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_top":524,"seed":1005}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1104,7 +1089,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1123,8 +1108,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib
           - name: exclude_inputs
@@ -1142,11 +1125,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1005}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_3.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1005}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1168,9 +1151,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1191,7 +1174,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib
       - name: check-sampled
@@ -1202,11 +1185,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1006}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1006}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1224,11 +1207,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1006}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_top":524,"seed":1006}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1242,7 +1225,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1261,8 +1244,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib
           - name: exclude_inputs
@@ -1281,11 +1262,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1006}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_4.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1006}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1307,9 +1288,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1330,7 +1311,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib
       - name: check-sampled
@@ -1341,11 +1322,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1007}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1007}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1364,11 +1345,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1007}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_top":524,"seed":1007}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1383,7 +1364,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1402,8 +1383,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib
           - name: exclude_inputs
@@ -1423,11 +1402,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1007}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_5.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1007}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1449,9 +1428,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1472,7 +1451,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib
       - name: check-sampled
@@ -1483,11 +1462,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1008}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1008}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1507,11 +1486,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1008}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_top":524,"seed":1008}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1527,7 +1506,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1546,8 +1525,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib
           - name: exclude_inputs
@@ -1568,11 +1545,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1008}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_6.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1008}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1594,9 +1571,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1617,7 +1594,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib
       - name: check-sampled
@@ -1628,11 +1605,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1009}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1009}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1653,11 +1630,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1009}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_top":524,"seed":1009}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1674,7 +1651,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1693,8 +1670,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib
           - name: exclude_inputs
@@ -1716,11 +1691,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1009}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_7.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1009}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1742,9 +1717,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1765,7 +1740,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.plan.json
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib
       - name: check-sampled
@@ -1776,11 +1751,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1010}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1010}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1802,11 +1777,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"seed":1010}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"merged":true,"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_top":524,"seed":1010}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet",
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet",
               "ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet",
@@ -1824,7 +1799,7 @@ spec:
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1843,8 +1818,6 @@ spec:
             value: '524'
           - name: num_top
             value: '524'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib
           - name: exclude_inputs
@@ -1867,11 +1840,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":524,"sampled":true,"seed":1010}'
+            value: '{"exclude_inputs":["/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_0/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_1/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_2/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_3/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_4/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_5/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_6/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_7/features.parquet","/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_8/features.parquet"],"model_path":"/mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/models/round_8.model.joblib","num_random":524,"num_top":524,"sampled":true,"seed":1010}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -1893,9 +1866,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/pgk2-625k-100k-valid-10-rounds-1k/rounds/round_9/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -1916,7 +1889,7 @@ spec:
           - name: preprocessed_prefix
             value: candidates/625k/preprocessed/shards
           - name: persist_file
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.plan.json
       - name: check-sampled
         depends: plan-sources
         template: verify-manifest-surrogate
@@ -1925,11 +1898,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":[],"model_path":"","num_random":50000,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"sampled":true,"seed":1000}'
+            value: '{"exclude_inputs":[],"model_path":"","num_random":50000,"num_top":0,"sampled":true,"seed":1000}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet"]'
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
       - name: check-merged
@@ -1940,18 +1913,18 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: expect
-            value: '{"exclude_inputs":[],"merged":true,"model_path":"","num_random":50000,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"seed":1000}'
+            value: '{"exclude_inputs":[],"merged":true,"model_path":"","num_random":50000,"num_top":0,"seed":1000}'
           - name: source_globs
-            value: '["candidates/625k/featurized/*.parquet", "candidates/625k/preprocessed/*.parquet"]'
+            value: '["candidates/625k/featurized/shards/*.parquet", "candidates/625k/preprocessed/shards/*.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
       - name: sample-shards
         depends: check-sampled
         template: surrogate-sample-by-prediction
         when: '{{tasks.check-sampled.outputs.parameters.matches}} == false'
-        withParam: '{{jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')}}'
+        withParam: '{{=fromJSON(tasks[''plan-sources''].outputs.parameters[''manifest'']).featurized}}'
         arguments:
           parameters:
           - name: base_path
@@ -1970,8 +1943,6 @@ spec:
             value: '50000'
           - name: num_top
             value: '0'
-          - name: num_shards
-            value: '{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ "^candidates/625k/featurized/shards/.*")].path'')))}}'
           - name: model_path
             value: ''
           - name: exclude_inputs
@@ -1985,11 +1956,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.plan.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.plan.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: fields
-            value: '{"exclude_inputs":[],"model_path":"","num_random":50000,"num_shards":"{{len(fromJSON(jsonpath(tasks[''plan-sources''].outputs.parameters[''manifest''], ''$.source_files[?(@.path =~ \"^candidates/625k/featurized/shards/.*\")].path'')))}}","num_top":0,"sampled":true,"seed":1000}'
+            value: '{"exclude_inputs":[],"model_path":"","num_random":50000,"num_top":0,"sampled":true,"seed":1000}'
       - name: merge-samples
         depends: write-manifest && check-merged
         template: merge-shards
@@ -2011,9 +1982,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: fields
             value: '{"merged":true}'
     inputs:
@@ -2039,7 +2010,7 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: expect
             value: '{"center":"{{inputs.parameters.center}}","docked":true,"member_id":"{{inputs.parameters.member_id}}"}'
           - name: source_globs
@@ -2075,9 +2046,9 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: output
-            value: /mnt/lynceus/ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
+            value: ensembles/{{inputs.parameters.ensemble}}/surrogate/site_{{inputs.parameters.site_id}}/625k/validation/n50000_seed1000/features.parquet.manifest.state.json
           - name: fields
             value: '{"center":"{{inputs.parameters.center}}","docked":true,"member_id":"{{inputs.parameters.member_id}}"}'
     inputs:

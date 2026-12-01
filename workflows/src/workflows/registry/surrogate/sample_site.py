@@ -175,7 +175,7 @@ def _build_sample_templates(templates: TemplateFactory) -> SampleTemplates:
                 Parameter(
                     name=MANIFEST_OUTPUT,
                     value_from=ValueFrom(path=MANIFEST_PATH),
-                )
+                ),
             ],
         ),
         verify_manifest=_build_verify_manifest(templates),

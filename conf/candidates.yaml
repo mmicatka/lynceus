@@ -89,6 +89,7 @@ samples:
       - topological_torsion
       - usrcat
       - whim
+      - conformer_3d
 
 
   625k:
