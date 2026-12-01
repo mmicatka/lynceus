@@ -1,6 +1,7 @@
 ---
 storage:
   base: candidates
+  checkpoint: features/conformer_3d_encoder/conformer_3d_encoder_v1.pt
 
 candidate_pool:
   storage:
@@ -51,6 +52,26 @@ samples:
       - topological_torsion
       - usrcat
       - whim
+
+  5m:
+    num_samples: 5000000
+    storage:
+      raw: raw
+      preprocessed: preprocessed
+      featurized: featurized
+    feature_types:
+      - atom_pair
+      - autocorr
+      - descriptors
+      - ecfp
+      - functional_groups
+      - morse
+      - rdf
+      - topological_torsion
+      - usrcat
+      - whim
+
+
   1m:
     num_samples: 1000000
     storage:
@@ -68,3 +89,24 @@ samples:
       - topological_torsion
       - usrcat
       - whim
+      - conformer_3d
+
+
+  625k:
+    num_samples: 625000
+    storage:
+      raw: raw
+      preprocessed: preprocessed
+      featurized: featurized
+    feature_types:
+      - atom_pair
+      - autocorr
+      - descriptors
+      - ecfp
+      - functional_groups
+      - morse
+      - rdf
+      - topological_torsion
+      - usrcat
+      - whim
+      - conformer_3d

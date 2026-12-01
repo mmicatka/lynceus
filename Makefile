@@ -11,7 +11,7 @@ SCREEN_CONFIG ?= conf/screen/ptprb/ptprb-10m-100k-valid-5-rounds-10k.yaml
 NAMESPACE ?= workflows
 VERSION ?= 0.1.0
 
-WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow targets-workflow surrogate-workflow
+WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow featurize-candidates-workflow targets-workflow surrogate-workflow
 OUT_DIR ?= workflows/manifests
 
 PRIORITY ?=
@@ -19,8 +19,18 @@ POD_PRIORITY_CLASS ?=
 
 .PHONY: build push build-* clean lint lint-python lint-argo generate generate-workflows submit-workflows docs
 
-build-candidates:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
+build-candidates-cpu:
+	docker buildx build --platform linux/amd64,linux/arm64 --push \
+		--build-arg BASE_TARGET=cpu \
+		-f projects/candidates/Dockerfile \
+		-t $(IMAGE_PREFIX)/candidates:$(VERSION) \
+		-t $(IMAGE_PREFIX)/candidates:$(VERSION)-cpu .
+
+build-candidates-gpu:
+	docker buildx build --platform linux/amd64 --push \
+		--build-arg BASE_TARGET=gpu \
+		-f projects/candidates/Dockerfile \
+		-t $(IMAGE_PREFIX)/candidates:$(VERSION)-gpu .
 
 build-targets:
 	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/targets/Dockerfile -t $(IMAGE_PREFIX)/targets:$(VERSION) .

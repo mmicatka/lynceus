@@ -36,9 +36,7 @@ def _compute_active_threshold(
     return threshold
 
 
-def get_validation_threshold(
-    validation_path: str, active_percentile: float = 1.0
-) -> float:
+def get_validation_threshold(validation_path: str, active_percentile: float) -> float:
     validation_manifest_path = f"{validation_path}.manifest.json"
 
     validation_manifest = Manifest(filepath=validation_manifest_path)
@@ -49,7 +47,7 @@ def get_validation_threshold(
             if "threshold" in validation_manifest.data:
                 return float(validation_manifest.data["threshold"])
         except Exception:
-            pass
+            raise
 
     threshold = _compute_active_threshold(validation_path, active_percentile)
 

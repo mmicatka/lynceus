@@ -82,7 +82,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -142,7 +142,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -190,7 +190,7 @@ spec:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -243,11 +243,21 @@ spec:
         default: '10000'
       - name: chunk_size
         default: '25'
+      - name: num_raw_conformers
+        default: '32'
+      - name: max_conformers
+        default: '16'
+      - name: energy_window_kcal
+        default: '6.0'
+      - name: rmsd_threshold
+        default: '0.75'
+      - name: scratch_dir
+        default: 'null'
     retryStrategy:
       limit: 3
       retryPolicy: Always
     script:
-      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
       imagePullPolicy: Always
       source: |-
         import os
@@ -260,20 +270,33 @@ spec:
         except: batch_size = r'''{{inputs.parameters.batch_size}}'''
         try: chunk_size = json.loads(r'''{{inputs.parameters.chunk_size}}''')
         except: chunk_size = r'''{{inputs.parameters.chunk_size}}'''
+        try: energy_window_kcal = json.loads(r'''{{inputs.parameters.energy_window_kcal}}''')
+        except: energy_window_kcal = r'''{{inputs.parameters.energy_window_kcal}}'''
         try: input_prefix = json.loads(r'''{{inputs.parameters.input_prefix}}''')
         except: input_prefix = r'''{{inputs.parameters.input_prefix}}'''
         try: manifest_prefix = json.loads(r'''{{inputs.parameters.manifest_prefix}}''')
         except: manifest_prefix = r'''{{inputs.parameters.manifest_prefix}}'''
+        try: max_conformers = json.loads(r'''{{inputs.parameters.max_conformers}}''')
+        except: max_conformers = r'''{{inputs.parameters.max_conformers}}'''
+        try: num_raw_conformers = json.loads(r'''{{inputs.parameters.num_raw_conformers}}''')
+        except: num_raw_conformers = r'''{{inputs.parameters.num_raw_conformers}}'''
         try: num_workers = json.loads(r'''{{inputs.parameters.num_workers}}''')
         except: num_workers = r'''{{inputs.parameters.num_workers}}'''
         try: output_prefix = json.loads(r'''{{inputs.parameters.output_prefix}}''')
         except: output_prefix = r'''{{inputs.parameters.output_prefix}}'''
+        try: rmsd_threshold = json.loads(r'''{{inputs.parameters.rmsd_threshold}}''')
+        except: rmsd_threshold = r'''{{inputs.parameters.rmsd_threshold}}'''
+        try: scratch_dir = json.loads(r'''{{inputs.parameters.scratch_dir}}''')
+        except: scratch_dir = r'''{{inputs.parameters.scratch_dir}}'''
         try: source = json.loads(r'''{{inputs.parameters.source}}''')
         except: source = r'''{{inputs.parameters.source}}'''
 
         import os
         import subprocess
-        subprocess.run(['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--chunk-size', str(chunk_size), '--num-workers', str(num_workers)], check=True)
+        cmd = ['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--chunk-size', str(chunk_size), '--num-workers', str(num_workers), '--num-raw-conformers', str(num_raw_conformers), '--max-conformers', str(max_conformers), '--energy-window-kcal', str(energy_window_kcal), '--rmsd-threshold', str(rmsd_threshold)]
+        if scratch_dir is not None:
+            cmd.extend(['--scratch-dir', scratch_dir])
+        subprocess.run(cmd, check=True)
       command:
       - python
       volumeMounts:

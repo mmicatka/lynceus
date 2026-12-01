@@ -10,8 +10,9 @@ from hera.workflows import DAG, Parameter, Task
 
 from workflows.config.core import WorkflowConfigs
 from workflows.config.paths import SamplePaths
-from workflows.registry.common.core import ITEM_PARAM, shard_ids
+from workflows.registry.common.core import ITEM_PARAM
 from workflows.registry.common.manifest_gate import (
+    MANIFEST_OUTPUT,
     MATCHES_PATH,
     json_arg,
     when_unmatched,
@@ -19,14 +20,12 @@ from workflows.registry.common.manifest_gate import (
 from workflows.registry.surrogate.common import SampleSpec, SampleTemplates
 from workflows.registry.surrogate.layout import SiteLayout
 
-SHARD_FILENAME_PATTERN = "shard_{shard}.parquet"
 SAMPLE_PARAMETERS = ("ensemble", "site_id")
 
 SOURCE_GLOB = "*.parquet"
 PLAN_SUFFIX = ".plan.json"
 STATE_SUFFIX = ".state.json"
 
-NUM_SHARDS_KEY = "num_shards"
 SAMPLED_KEY = "sampled"
 MERGED_KEY = "merged"
 
@@ -35,20 +34,19 @@ def resolve_sample_paths(configs: WorkflowConfigs) -> SamplePaths:
     return configs.paths.sample(configs.screen.candidates)
 
 
-def _num_shards(configs: WorkflowConfigs) -> int:
-    return configs.candidates.candidate_pool.sharding.num_shards
-
-
-def _shard_filename(shard: str) -> str:
-    return SHARD_FILENAME_PATTERN.format(shard=shard)
+def _shards_param(plan_task: Task) -> str:
+    return (
+        f"{{{{=fromJSON(tasks['{plan_task.name}'].outputs.parameters"
+        f"['{MANIFEST_OUTPUT}']).featurized}}}}"
+    )
 
 
 def _plan_path(layout: SiteLayout, spec: SampleSpec) -> str:
-    return str(Path(layout.manifest_path(spec.label)).with_suffix(PLAN_SUFFIX))
+    return str(Path(layout.manifest_file(spec.label)).with_suffix(PLAN_SUFFIX))
 
 
 def state_path(layout: SiteLayout, spec: SampleSpec) -> str:
-    return str(Path(layout.manifest_path(spec.label)).with_suffix(STATE_SUFFIX))
+    return str(Path(layout.manifest_file(spec.label)).with_suffix(STATE_SUFFIX))
 
 
 def _model_globs(layout: SiteLayout, spec: SampleSpec) -> list[str]:
@@ -68,16 +66,15 @@ def _source_globs(
     sample_paths: SamplePaths, layout: SiteLayout, spec: SampleSpec
 ) -> list[str]:
     return [
-        f"{sample_paths.featurized}/{SOURCE_GLOB}",
-        f"{sample_paths.preprocessed}/{SOURCE_GLOB}",
+        f"{sample_paths.featurized_shards}/{SOURCE_GLOB}",
+        f"{sample_paths.preprocessed_shards}/{SOURCE_GLOB}",
         *_model_globs(layout, spec),
         *_exclusion_globs(layout, spec),
     ]
 
 
-def _manifest_fields(configs: WorkflowConfigs, spec: SampleSpec) -> dict[str, Any]:
-    num_shards = _num_shards(configs)
-    return {NUM_SHARDS_KEY: num_shards, **spec.shard_arguments(num_shards)}
+def _manifest_fields(spec: SampleSpec) -> dict[str, Any]:
+    return spec.shard_arguments()
 
 
 def _plan_task(
@@ -100,7 +97,6 @@ def _plan_task(
 
 def check_task(
     templates: SampleTemplates,
-    configs: WorkflowConfigs,
     sample_paths: SamplePaths,
     layout: SiteLayout,
     spec: SampleSpec,
@@ -109,7 +105,7 @@ def check_task(
     extra: Mapping[str, Any] | None = None,
 ) -> Task:
     expected = {
-        **_manifest_fields(configs, spec),
+        **_manifest_fields(spec),
         **(extra or {}),
         completion_key: True,
     }
@@ -148,25 +144,23 @@ def update_manifest_task(
 
 def _sample_shards_task(
     templates: SampleTemplates,
-    configs: WorkflowConfigs,
     sample_paths: SamplePaths,
     layout: SiteLayout,
     spec: SampleSpec,
+    plan_task: Task,
     when: str,
 ) -> Task:
-    num_shards = _num_shards(configs)
-
     return templates.sample(
         name="sample-shards",
         when=when,
-        with_items=shard_ids(num_shards),
+        with_param=_shards_param(plan_task),
         arguments={
             "base_path": layout.base_path,
-            "source": _shard_filename(ITEM_PARAM),
+            "source": ITEM_PARAM,
             "featurized_input_prefix": sample_paths.featurized_shards,
             "preprocessed_input_prefix": sample_paths.preprocessed_shards,
             "output_prefix": layout.staging_prefix(spec.label),
-            **spec.shard_arguments(num_shards),
+            **spec.shard_arguments(),
         },
     )
 
@@ -195,24 +189,35 @@ def build_sample_dag(
     spec: SampleSpec,
 ) -> DAG:
     sample_paths = resolve_sample_paths(configs)
-    fields = _manifest_fields(configs, spec)
 
     with DAG(
         name=spec.dag_name,
         inputs=[Parameter(name=name) for name in SAMPLE_PARAMETERS],
     ) as dag:
         plan_task = _plan_task(templates, sample_paths, layout, spec)
+        fields = _manifest_fields(spec)
+
         check_sampled = check_task(
-            templates, configs, sample_paths, layout, spec, "check-sampled", SAMPLED_KEY
+            templates,
+            sample_paths,
+            layout,
+            spec,
+            "check-sampled",
+            SAMPLED_KEY,
         )
         check_merged = check_task(
-            templates, configs, sample_paths, layout, spec, "check-merged", MERGED_KEY
+            templates,
+            sample_paths,
+            layout,
+            spec,
+            "check-merged",
+            MERGED_KEY,
         )
         sample_gate = when_unmatched(check_sampled)
         merge_gate = when_unmatched(check_merged)
 
         sample_task = _sample_shards_task(
-            templates, configs, sample_paths, layout, spec, sample_gate
+            templates, sample_paths, layout, spec, plan_task, sample_gate
         )
         write_task = update_manifest_task(
             templates,

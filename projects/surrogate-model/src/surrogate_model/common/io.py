@@ -17,7 +17,7 @@ from lynceus_core.logging import get_lynceus_logger
 from surrogate_model.common.model import ProbabilisticClassifier
 
 PARQUET_PATTERN = "*.parquet"
-CONFORMER_COLUMN = "conformer"
+CONFORMERS_COLUMN = "mol_binary"
 COMPRESSION = "zstd"
 DEFAULT_BATCH_SIZE = 50_000
 
@@ -103,7 +103,7 @@ def aligned_chunks(
 ) -> Iterator[tuple[pa.Table, pa.Table]]:
     featurized = stream_tables(featurized_files, None, batch_size)
     preprocessed = stream_tables(
-        preprocessed_files, [id_column, CONFORMER_COLUMN], batch_size
+        preprocessed_files, [id_column, CONFORMERS_COLUMN], batch_size
     )
     for featurized_chunk, preprocessed_chunk in zip(
         featurized, preprocessed, strict=True
@@ -125,7 +125,7 @@ def select_aligned(
     if not selected_featurized[id_column].equals(selected_preprocessed[id_column]):
         raise ValueError(f"Misaligned inputs: '{id_column}' differs between sides")
     return selected_featurized.append_column(
-        CONFORMER_COLUMN, selected_preprocessed[CONFORMER_COLUMN]
+        CONFORMERS_COLUMN, selected_preprocessed[CONFORMERS_COLUMN]
     )
 
 

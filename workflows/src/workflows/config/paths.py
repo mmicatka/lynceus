@@ -99,6 +99,11 @@ class WorkflowPaths:
     def ensembles(self) -> str:
         return str(ENSEMBLES_DIR)
 
+    @property
+    def checkpoint(self) -> str | None:
+        prefix = self.candidates.checkpoint_prefix()
+        return str(prefix) if prefix is not None else None
+
     def surrogate(self, ensemble_id: str) -> str:
         return str(self.ensemble_root(ensemble_id) / SURROGATE_DIR)
 

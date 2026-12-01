@@ -6,6 +6,7 @@ from typing import Callable, Type
 from .atom_pair import AtomPairFeature
 from .autocorr import AutocorrFeature
 from .cns_mpo import CNSMPOFeature
+from .conformer_3d import Conformer3DFeature
 from .descriptors import DescriptorsFeature
 from .e3fp import E3FPFeature
 from .ecfp import ECFPFeature
@@ -23,6 +24,7 @@ __all__ = [
     # features
     "AtomPairFeature",
     "AutocorrFeature",
+    "Conformer3DFeature",
     "CNSMPOFeature",
     "DescriptorsFeature",
     "E3FPFeature",
@@ -43,6 +45,7 @@ __all__ = [
 _FEATURE_CLASSES: list[Type[FeatureGenerator]] = [
     AtomPairFeature,
     AutocorrFeature,
+    Conformer3DFeature,
     CNSMPOFeature,
     DescriptorsFeature,
     E3FPFeature,
@@ -57,6 +60,6 @@ _FEATURE_CLASSES: list[Type[FeatureGenerator]] = [
     WHIMFeature,
 ]
 
-FEATURE_GENERATOR_REGISTRY: dict[str, Callable[[], FeatureGenerator]] = {
+FEATURE_GENERATOR_REGISTRY: dict[str, Callable[..., FeatureGenerator]] = {
     cls.name: cls for cls in _FEATURE_CLASSES
 }

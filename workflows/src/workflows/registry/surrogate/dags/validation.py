@@ -4,13 +4,15 @@
 from hera.workflows import DAG, Parameter
 
 from workflows.config.core import WorkflowConfigs
-from workflows.registry.common.manifest_gate import when_unmatched
+from workflows.registry.common.manifest_gate import (
+    MATCHES_PATH,
+    json_arg,
+    when_unmatched,
+)
 from workflows.registry.surrogate.common import SampleSpec, SampleTemplates, TaskFactory
 from workflows.registry.surrogate.dags.common import as_task, docking_arguments
 from workflows.registry.surrogate.dags.sample import (
     SAMPLE_PARAMETERS,
-    check_task,
-    resolve_sample_paths,
     state_path,
     update_manifest_task,
 )
@@ -46,15 +48,15 @@ def build_validation_dag(
             ),
             "sample",
         )
-        check_docked = check_task(
-            templates,
-            configs,
-            resolve_sample_paths(configs),
-            layout,
-            spec,
-            "check-docked",
-            DOCKED_KEY,
-            identity,
+        check_docked = templates.verify_manifest(
+            name="check-docked",
+            arguments={
+                "base_path": layout.base_path,
+                "manifest": state_path(layout, spec),
+                "expect": json_arg({**identity, DOCKED_KEY: True}),
+                "source_globs": [layout.features_file(spec.label)],
+                "result_file": MATCHES_PATH,
+            },
         )
         gate = when_unmatched(check_docked)
         dock_task = dock(

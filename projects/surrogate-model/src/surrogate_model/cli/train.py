@@ -101,6 +101,12 @@ def _expected_state(
     help="Local directory for the model file before it is copied to --model-path "
     "(defaults to the system temp directory).",
 )
+@click.option(
+    "--active-percentile",
+    type=float,
+    default=1.0,
+    help="active percentile",
+)
 @wide_log(logger)
 def train_model(
     source_root: Path,
@@ -113,6 +119,7 @@ def train_model(
     model_type: ModelType,
     eval_percents: tuple[float, ...],
     scratch_dir: str | None,
+    active_percentile: float,
 ) -> None:
     click.echo(
         f"Training {model_type} surrogate model using"
@@ -120,8 +127,8 @@ def train_model(
     )
 
     feature_cols = list(features)
-    threshold = get_validation_threshold(validation_labels_path)
-    logger.info("threshold", threshold=threshold)
+    threshold = get_validation_threshold(validation_labels_path, active_percentile)
+    logger.info("threshold", threshold=threshold, active_percentile=active_percentile)
 
     manifest = input_manifest(
         [

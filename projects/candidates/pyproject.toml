@@ -8,11 +8,13 @@ dependencies = [
     "click>=8.4.2",
     "dimorphite-dl",
     "duckdb>=1.5.4",
+    "huggingface-hub>=1.33.0",
     "lynceus-core",
     "pyarrow>=24.0.0",
     "rdkit>=2026.3.5",
     "scikit-fingerprints>=2.1.0",
     "structlog>=26.1.0",
+    "torch>=2.15.0",
 ]
 
 [project.scripts]
