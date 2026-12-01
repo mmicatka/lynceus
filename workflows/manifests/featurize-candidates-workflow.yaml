@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pgk2-625k-100k-valid-10-rounds-1k-featurize-candidates-
+  generateName: pgk2-1m-100k-valid-10-rounds-1k-featurize-candidates-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -16,11 +16,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: manifest
-            value: candidates/625k/featurized/plan.manifest.json
+            value: candidates/1m/featurized/plan.manifest.json
           - name: expect
-            value: '{"featurized":true,"sample":"625k"}'
+            value: '{"featurized":true,"sample":"1m"}'
           - name: source_globs
-            value: '["candidates/625k/preprocessed/shards/*.parquet"]'
+            value: '["candidates/1m/preprocessed/shards/*.parquet"]'
           - name: result_file
             value: /tmp/manifest_matches.txt
       - name: plan-featurize
@@ -32,13 +32,13 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: input_prefix
-            value: candidates/625k/preprocessed/shards
+            value: candidates/1m/preprocessed/shards
           - name: source_glob
             value: '*.parquet'
           - name: output_file
             value: /tmp/manifest.json
           - name: persist_file
-            value: candidates/625k/featurized/plan.manifest.json
+            value: candidates/1m/featurized/plan.manifest.json
       - name: featurize-shards-fanout
         depends: plan-featurize
         template: featurize-shards-fanout-dag
@@ -56,11 +56,11 @@ spec:
           - name: base_path
             value: /mnt/lynceus
           - name: source
-            value: candidates/625k/featurized/plan.manifest.json
+            value: candidates/1m/featurized/plan.manifest.json
           - name: output
-            value: candidates/625k/featurized/plan.manifest.json
+            value: candidates/1m/featurized/plan.manifest.json
           - name: fields
-            value: '{"featurized":true,"sample":"625k"}'
+            value: '{"featurized":true,"sample":"1m"}'
   - name: verify-manifest-featurize-candidates
     volumes:
     - name: lynceus
@@ -319,11 +319,11 @@ spec:
           - name: source
             value: '{{inputs.parameters.source}}'
           - name: input_prefix
-            value: candidates/625k/preprocessed/shards
+            value: candidates/1m/preprocessed/shards
           - name: output_prefix
-            value: candidates/625k/featurized/shards
+            value: candidates/1m/featurized/shards
           - name: manifest_prefix
-            value: candidates/625k/featurized/manifests
+            value: candidates/1m/featurized/manifests
           - name: features
             value: '["atom_pair", "autocorr", "conformer_3d", "descriptors", "ecfp",
               "functional_groups", "morse", "rdf", "topological_torsion", "usrcat",

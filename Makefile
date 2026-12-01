@@ -11,7 +11,7 @@ SCREEN_CONFIG ?= conf/screen/ptprb/ptprb-10m-100k-valid-5-rounds-10k.yaml
 NAMESPACE ?= workflows
 VERSION ?= 0.1.0
 
-WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow targets-workflow surrogate-workflow
+WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow featurize-candidates-workflow targets-workflow surrogate-workflow
 OUT_DIR ?= workflows/manifests
 
 PRIORITY ?=
