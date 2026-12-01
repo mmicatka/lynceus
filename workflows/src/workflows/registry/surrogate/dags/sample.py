@@ -35,7 +35,10 @@ def resolve_sample_paths(configs: WorkflowConfigs) -> SamplePaths:
 
 
 def _shards_param(plan_task: Task) -> str:
-    return f"{{{{=fromJSON(tasks['{plan_task.name}'].outputs.parameters['{MANIFEST_OUTPUT}']).featurized}}}}"
+    return (
+        f"{{{{=fromJSON(tasks['{plan_task.name}'].outputs.parameters"
+        f"['{MANIFEST_OUTPUT}']).featurized}}}}"
+    )
 
 
 def _plan_path(layout: SiteLayout, spec: SampleSpec) -> str:
