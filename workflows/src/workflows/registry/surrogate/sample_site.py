@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from hera.workflows import DAG, Parameter, Task
 from hera.workflows.models import ValueFrom
 
+from workflows.config.candidates import CandidatesConfig
 from workflows.config.core import WorkflowConfigs
 from workflows.config.screen import RoundConfig, SurrogateConfig
 from workflows.config.templates import TemplateName
@@ -61,12 +62,14 @@ def _round_label(index: int) -> str:
     return f"round_{index}"
 
 
-def _validation_spec(surrogate: SurrogateConfig) -> SampleSpec:
+def _validation_spec(
+    surrogate: SurrogateConfig, candidates: CandidatesConfig
+) -> SampleSpec:
     validation = surrogate.validation
     return SampleSpec(
         label=VALIDATION_LABEL,
         seed=validation.seed,
-        num_random=validation.size,
+        num_random=validation.size // candidates.candidate_pool.sharding.num_shards,
     )
 
 
@@ -105,6 +108,7 @@ def _round_spec(
     index: int,
     round_config: RoundConfig,
     surrogate: SurrogateConfig,
+    candidates: CandidatesConfig,
     layout: SiteLayout,
 ) -> SampleSpec:
     exclusions = layout.features_path_list(
@@ -113,16 +117,18 @@ def _round_spec(
     return SampleSpec(
         label=_round_label(index),
         seed=surrogate.random_seed + 1 + index,
-        num_random=round_config.random,
-        num_top=round_config.top,
+        num_random=round_config.random // candidates.candidate_pool.sharding.num_shards,
+        num_top=round_config.top // candidates.candidate_pool.sharding.num_shards,
         model_path=_round_model_path(index, round_config, layout),
         exclude_inputs=tuple(exclusions),
     )
 
 
-def _round_specs(surrogate: SurrogateConfig, layout: SiteLayout) -> list[SampleSpec]:
+def _round_specs(
+    surrogate: SurrogateConfig, candidates: CandidatesConfig, layout: SiteLayout
+) -> list[SampleSpec]:
     return [
-        _round_spec(index, round_config, surrogate, layout)
+        _round_spec(index, round_config, surrogate, candidates, layout)
         for index, round_config in enumerate(surrogate.rounds)
     ]
 
@@ -191,8 +197,8 @@ def build_surrogate_site_dag(
 ) -> DAG:
     surrogate = configs.screen.filter.surrogate
     layout = SiteLayout(paths=configs.paths)
-    validation_spec = _validation_spec(surrogate)
-    round_specs = _round_specs(surrogate, layout)
+    validation_spec = _validation_spec(surrogate, configs.candidates)
+    round_specs = _round_specs(surrogate, configs.candidates, layout)
 
     dock = templates.build(TemplateName.RUN_DOCKING, run_docking_template)
     surrogate_train = templates.build(
