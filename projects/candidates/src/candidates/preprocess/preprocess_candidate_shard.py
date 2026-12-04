@@ -71,7 +71,6 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
 @click.option(
     "--batch-size", default=5_000, type=click.IntRange(min=1), show_default=True
 )
-@click.option("--chunk-size", default=10, type=click.IntRange(min=1), show_default=True)
 @click.option("--num-workers", default="auto", type=NumWorkers(), show_default=True)
 @click.option(
     "--num-raw-conformers", default=32, type=click.IntRange(min=1), show_default=True
@@ -96,7 +95,6 @@ def preprocess_candidate_shard(
     output_path: Path,
     manifest_dir: Path,
     batch_size: int,
-    chunk_size: int,
     num_workers: int,
     num_raw_conformers: int,
     max_conformers: int,
@@ -104,6 +102,7 @@ def preprocess_candidate_shard(
     rmsd_threshold: float,
     scratch_dir: str | None,
 ) -> None:
+
     click.echo(f"Processing {input_path}...")
 
     config = ConformerConfig(
@@ -113,8 +112,6 @@ def preprocess_candidate_shard(
         rmsd_threshold=rmsd_threshold,
     )
     expected_state = {
-        "batch_size": batch_size,
-        "chunk_size": chunk_size,
         **asdict(config),
     }
     manifest = _input_manifest(
@@ -146,8 +143,6 @@ def preprocess_candidate_shard(
     process_conformer_shard(
         input_path,
         output_path,
-        batch_size,
-        chunk_size,
         num_workers,
         scratch_dir,
         config,

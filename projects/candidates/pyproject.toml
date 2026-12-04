@@ -10,6 +10,7 @@ dependencies = [
     "duckdb>=1.5.4",
     "huggingface-hub>=1.33.0",
     "lynceus-core",
+    "numpy>=2.5.4",
     "pyarrow>=24.0.0",
     "rdkit>=2026.3.5",
     "scikit-fingerprints>=2.1.0",

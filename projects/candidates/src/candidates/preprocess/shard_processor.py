@@ -1,6 +1,4 @@
-# projects/candidates/src/candidates/preprocess/shard_processor.py
-
-
+import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -26,21 +24,28 @@ BOLTZMANN_WEIGHTS_COLUMN = "boltzmann_weights"
 
 logger = get_lynceus_logger()
 
-
-def _process_chunk(
-    smiles_chunk: list[tuple[str, str]],
-    config: ConformerConfig,
-) -> list[ConformerResult]:
-    embed_params = build_embed_params(config)
-    return [
-        generate_ligand_ensemble(str(mol_id), smiles, config, embed_params)
-        for mol_id, smiles in smiles_chunk
-    ]
+_WORKER_CONFIG: ConformerConfig | None = None
+_WORKER_EMBED_PARAMS = None
+_WORKER_FALLBACK_PARAMS = None
 
 
-def _chunk_list(input_list: list, size: int):
-    for i in range(0, len(input_list), size):
-        yield input_list[i : i + size]
+def _init_worker(config: ConformerConfig) -> None:
+    global _WORKER_CONFIG, _WORKER_EMBED_PARAMS, _WORKER_FALLBACK_PARAMS
+    _WORKER_CONFIG = config
+    _WORKER_EMBED_PARAMS = build_embed_params(config)
+    _WORKER_FALLBACK_PARAMS = build_embed_params(config, use_random_coords=True)
+
+
+def _process_row(idx: int, mol_id: str, smiles: str) -> tuple[int, ConformerResult]:
+    assert _WORKER_CONFIG is not None
+    result = generate_ligand_ensemble(
+        mol_id,
+        smiles,
+        _WORKER_CONFIG,
+        _WORKER_EMBED_PARAMS,
+        _WORKER_FALLBACK_PARAMS,
+    )
+    return idx, result
 
 
 def _output_schema(input_schema: pa.Schema) -> pa.Schema:
@@ -53,41 +58,51 @@ def _output_schema(input_schema: pa.Schema) -> pa.Schema:
     )
 
 
-def _generate_batch_conformers(
+def _generate_table_conformers(
     executor: ProcessPoolExecutor,
-    batch: pa.RecordBatch,
-    chunk_size: int,
-    config: ConformerConfig,
-) -> pa.RecordBatch:
-    id_smiles = list(zip(batch["id"].to_pylist(), batch["smiles"].to_pylist()))
+    table: pa.Table,
+) -> pa.Table:
+    rows = [
+        (idx, str(mol_id), smiles)
+        for idx, (mol_id, smiles) in enumerate(
+            zip(table["id"].to_pylist(), table["smiles"].to_pylist())
+        )
+    ]
+    rows.sort(key=lambda r: len(r[2]), reverse=True)
+
     futures = [
-        executor.submit(_process_chunk, chunk, config)
-        for chunk in _chunk_list(id_smiles, chunk_size)
+        executor.submit(_process_row, idx, mol_id, smiles)
+        for idx, mol_id, smiles in rows
     ]
 
-    results = [item for future in futures for item in future.result()]
+    results: list[ConformerResult | None] = [None] * len(rows)
+    for future in futures:
+        idx, result = future.result()
+        results[idx] = result
+
+    ordered: list[ConformerResult] = [r for r in results if r is not None]
 
     return (
-        batch.append_column(
+        table.append_column(
             STANDARDIZED_SMILES_COLUMN,
-            pa.array([r.standardized_smiles for r in results], type=pa.string()),
+            pa.array([r.standardized_smiles for r in ordered], type=pa.string()),
         )
         .append_column(
             MOL_BINARY_COLUMN,
-            pa.array([r.mol_binary for r in results], type=pa.binary()),
+            pa.array([r.mol_binary for r in ordered], type=pa.binary()),
         )
         .append_column(
             NUM_CONFORMERS_COLUMN,
-            pa.array([r.num_conformers for r in results], type=pa.int32()),
+            pa.array([r.num_conformers for r in ordered], type=pa.int32()),
         )
         .append_column(
             ENERGIES_COLUMN,
-            pa.array([r.energies for r in results], type=pa.list_(pa.float32())),
+            pa.array([r.energies for r in ordered], type=pa.list_(pa.float32())),
         )
         .append_column(
             BOLTZMANN_WEIGHTS_COLUMN,
             pa.array(
-                [r.boltzmann_weights for r in results], type=pa.list_(pa.float32())
+                [r.boltzmann_weights for r in ordered], type=pa.list_(pa.float32())
             ),
         )
     )
@@ -96,36 +111,26 @@ def _generate_batch_conformers(
 def _write_conformer_file(
     input_path: str,
     output_file: Path,
-    batch_size: int,
-    chunk_size: int,
     num_workers: int,
     config: ConformerConfig,
 ) -> None:
-    parquet_file = pq.ParquetFile(input_path)
-    num_rows = parquet_file.metadata.num_rows
-    schema = _output_schema(parquet_file.schema_arrow)
+    with ProcessPoolExecutor(
+        max_workers=num_workers,
+        mp_context=mp.get_context("forkserver"),
+        initializer=_init_worker,
+        initargs=(config,),
+    ) as executor:
+        table = pq.read_table(input_path)
+        schema = _output_schema(table.schema)
+        output_table = _generate_table_conformers(executor, table)
 
-    with (
-        ProcessPoolExecutor(max_workers=num_workers) as executor,
-        pq.ParquetWriter(output_file, schema) as writer,
-    ):
-        for i, batch in enumerate(parquet_file.iter_batches(batch_size=batch_size)):
-            writer.write_batch(
-                _generate_batch_conformers(executor, batch, chunk_size, config)
-            )
-            logger.info(
-                "Processed batch",
-                batch_index=i + 1,
-                processed=min((i + 1) * batch_size, num_rows),
-                total_rows=num_rows,
-            )
+    pq.write_table(output_table.cast(schema), output_file)
+    logger.info("Processed shard", total_rows=table.num_rows)
 
 
 def process_conformer_shard(
     input_path: str,
     output_path: Path,
-    batch_size: int,
-    chunk_size: int,
     num_workers: int,
     scratch_dir: str | None,
     config: ConformerConfig,
@@ -138,8 +143,6 @@ def process_conformer_shard(
         _write_conformer_file(
             input_path,
             local_output / output_path.name,
-            batch_size,
-            chunk_size,
             num_workers,
             config,
         )
