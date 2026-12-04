@@ -57,7 +57,7 @@ def build_model(model_type: ModelType, random_state: int) -> TrainableClassifier
 def _build_lightgbm(random_state: int) -> TrainableClassifier[Any]:
     return lgb.LGBMClassifier(
         objective="binary",
-        n_estimators=100,
+        n_estimators=500,
         learning_rate=0.05,
         num_leaves=31,
         min_child_samples=10,

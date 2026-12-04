@@ -1,0 +1,137 @@
+{
+    "features": [
+        "atom_pair",
+        "autocorr",
+        "descriptors",
+        "ecfp",
+        "functional_groups",
+        "morse",
+        "rdf",
+        "topological_torsion",
+        "usrcat",
+        "whim"
+    ],
+    "threshold": -10.126,
+    "seed": 1000,
+    "eval_percents": [
+        0.01,
+        0.05,
+        0.1,
+        0.25
+    ],
+    "model_type": "lightgbm",
+    "source_files": [
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_1/docking.results.parquet",
+            "fingerprint": {
+                "size": 118942
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_1/features.parquet",
+            "fingerprint": {
+                "size": 37386017
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_2/docking.results.parquet",
+            "fingerprint": {
+                "size": 121206
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_2/features.parquet",
+            "fingerprint": {
+                "size": 37283372
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_3/docking.results.parquet",
+            "fingerprint": {
+                "size": 121674
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_3/features.parquet",
+            "fingerprint": {
+                "size": 37009187
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_4/docking.results.parquet",
+            "fingerprint": {
+                "size": 121275
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_4/features.parquet",
+            "fingerprint": {
+                "size": 36975018
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_5/docking.results.parquet",
+            "fingerprint": {
+                "size": 121125
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/pgk2-10m-100k-valid-5-rounds-10k/rounds/round_5/features.parquet",
+            "fingerprint": {
+                "size": 37155578
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/validation/n100000_seed1000/docking.results.parquet",
+            "fingerprint": {
+                "size": 1138508
+            }
+        },
+        {
+            "path": "ensembles/PGK2_Single/surrogate/site_6IIU:p2rank:1/10m/validation/n100000_seed1000/features.parquet",
+            "fingerprint": {
+                "size": 365721720
+            }
+        }
+    ],
+    "run_time": "0:02:00.525438",
+    "num_train_samples": 39108,
+    "metrics": [
+        {
+            "Top %": 1.0,
+            "BEDROC (80.5)": 0.46576022648122284,
+            "BEDROC (160.9)": 0.4340809019145979,
+            "EF": 34.38423372348818,
+            "Recall": 0.34351949420442573,
+            "Num active caught": 326,
+            "Num active": 949
+        },
+        {
+            "Top %": 5.0,
+            "BEDROC (80.5)": 0.46576022648122284,
+            "BEDROC (160.9)": 0.4340809019145979,
+            "EF": 14.247928150843915,
+            "Recall": 0.7123287671232876,
+            "Num active caught": 676,
+            "Num active": 949
+        },
+        {
+            "Top %": 10.0,
+            "BEDROC (80.5)": 0.46576022648122284,
+            "BEDROC (160.9)": 0.4340809019145979,
+            "EF": 8.715263743156743,
+            "Recall": 0.8714436248682824,
+            "Num active caught": 827,
+            "Num active": 949
+        },
+        {
+            "Top %": 25.0,
+            "BEDROC (80.5)": 0.46576022648122284,
+            "BEDROC (160.9)": 0.4340809019145979,
+            "EF": 3.9283870704667856,
+            "Recall": 0.982086406743941,
+            "Num active caught": 932,
+            "Num active": 949
+        }
+    ]
+}
