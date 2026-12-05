@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: pgk2-1m-100k-valid-10-rounds-4k-candidates-
+  generateName: pgk2-1m-100k-valid-20-rounds-2k-candidates-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow

@@ -27,6 +27,8 @@ class SelectionParams:
     seed: int
     id_column: str
     batch_size: int
+    uncertain_min_quantile: float = 0.01
+    uncertain_max_quantile: float = 0.10
 
 
 @dataclass(frozen=True)
@@ -77,21 +79,32 @@ def _select_uncertain(
     scores: np.ndarray,
     excluded: np.ndarray,
     num_uncertain: int,
+    rng: np.random.Generator,
+    min_quantile: float,
+    max_quantile: float,
 ) -> np.ndarray:
     if num_uncertain <= 0:
         return np.empty(0, dtype=np.int64)
-    candidates = ~np.isnan(scores)
-    candidates[excluded] = False
-    candidate_positions = np.flatnonzero(candidates)
-    n_candidates = len(candidate_positions)
-    k = min(num_uncertain, n_candidates)
+    if not (0.0 <= min_quantile < max_quantile <= 1.0):
+        raise ValueError(
+            f"Expected 0 <= min_quantile < max_quantile <= 1, "
+            f"got [{min_quantile}, {max_quantile}]"
+        )
+
+    eligible_positions = np.flatnonzero(~np.isnan(scores))
+    eligible_total = len(eligible_positions)
+    low_rank = int(eligible_total * min_quantile)
+    high_rank = int(eligible_total * max_quantile)
+
+    ranked_positions = eligible_positions[np.argsort(scores[eligible_positions])[::-1]]
+    band_positions = ranked_positions[low_rank:high_rank]
+    if len(excluded) > 0:
+        band_positions = band_positions[~np.isin(band_positions, excluded)]
+
+    k = min(num_uncertain, len(band_positions))
     if k == 0:
         return np.empty(0, dtype=np.int64)
-    if k == n_candidates:
-        return candidate_positions
-    distance_from_boundary = np.abs(scores[candidate_positions] - 0.5)
-    uncertain = np.argpartition(distance_from_boundary, k - 1)[:k]
-    return np.sort(candidate_positions[uncertain])
+    return np.sort(rng.choice(band_positions, size=k, replace=False))
 
 
 def _valid_columns(file: str) -> list[str]:
@@ -229,7 +242,12 @@ def select_positions(
     rng = np.random.default_rng(params.seed)
     top, eligible_total = _select_top(scores, params.num_top)
     uncertain = _select_uncertain(
-        scores, top, 0 if model is None else params.num_uncertain
+        scores,
+        top,
+        0 if model is None else params.num_uncertain,
+        rng,
+        params.uncertain_min_quantile,
+        params.uncertain_max_quantile,
     )
     excluded = np.concatenate([top, uncertain])
     random, remaining_total = _select_random(scores, excluded, params.num_random, rng)
