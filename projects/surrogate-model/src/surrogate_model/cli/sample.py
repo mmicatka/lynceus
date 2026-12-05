@@ -41,15 +41,17 @@ logger = get_lynceus_logger()
 
 
 def _require_consistent_mode(
-    model_path: str | None, num_top: int, num_random: int
+    model_path: str | None, num_top: int, num_uncertain: int, num_random: int
 ) -> None:
     if num_top > 0 and model_path is None:
         raise click.UsageError("--num-top requires --model.")
     if model_path is not None and num_top == 0:
         raise click.UsageError("--model requires --num-top greater than 0.")
-    if num_top + num_random == 0:
+    if model_path is not None and num_uncertain == 0:
+        raise click.UsageError("--model requires --num-uncertain greater than 0.")
+    if num_top + num_random + num_uncertain == 0:
         raise click.UsageError(
-            "At least one of --num-top and --num-random must be positive."
+            "At least one of --num-top, --num-random, --num-uncertain must be positive."
         )
 
 
@@ -175,19 +177,27 @@ def _warn_shortfalls(
     help="Output parquet file path.",
 )
 @click.option(
-    "--num-random",
-    "num_random",
-    required=True,
-    type=click.IntRange(min=0),
-    help="Number of uniformly sampled rows to add from the eligible rows.",
-)
-@click.option(
     "--num-top",
     "num_top",
     default=0,
     show_default=True,
     type=click.IntRange(min=0),
     help="Number of highest-scoring rows to keep. Requires --model.",
+)
+@click.option(
+    "--num-uncertain",
+    "num_uncertain",
+    default=0,
+    show_default=True,
+    type=click.IntRange(min=0),
+    help="Number of highest-scoring rows to keep. Requires --model.",
+)
+@click.option(
+    "--num-random",
+    "num_random",
+    required=True,
+    type=click.IntRange(min=0),
+    help="Number of uniformly sampled rows to add from the eligible rows.",
 )
 @click.option(
     "--model",
@@ -241,8 +251,9 @@ def sample_candidates(
     featurized_input: str,
     preprocessed_input: str,
     output_path: str,
-    num_random: int,
     num_top: int,
+    num_uncertain: int,
+    num_random: int,
     model_path: str | None,
     features: tuple[str, ...],
     exclude_inputs: tuple[str, ...],
@@ -251,13 +262,14 @@ def sample_candidates(
     seed: int,
     scratch_dir: str | None,
 ) -> None:
-    _require_consistent_mode(model_path, num_top, num_random)
+    _require_consistent_mode(model_path, num_top, num_uncertain, num_random)
     click.echo(f"Sampling from {featurized_input} and {preprocessed_input}...")
 
     identifier = Path(output_path).stem
     feature_cols = list(features)
     params = SelectionParams(
         num_top=num_top,
+        num_uncertain=num_uncertain,
         num_random=num_random,
         seed=seed,
         id_column=id_column,

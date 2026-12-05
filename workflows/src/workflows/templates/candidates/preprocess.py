@@ -9,11 +9,10 @@ def preprocess_candidate_shard_template(
     manifest_prefix: str,
     num_workers: str = "auto",
     batch_size: int = 10000,
-    chunk_size: int = 25,
-    num_raw_conformers: int = 32,
+    num_raw_conformers: int = 24,
     max_conformers: int = 16,
     energy_window_kcal: float = 6.0,
-    rmsd_threshold: float = 0.75,
+    rmsd_threshold: float = 0.50,
     scratch_dir: str | None = None,
 ):
     import os
@@ -31,8 +30,6 @@ def preprocess_candidate_shard_template(
         os.path.join(base_path, manifest_prefix),
         "--batch-size",
         str(batch_size),
-        "--chunk-size",
-        str(chunk_size),
         "--num-workers",
         str(num_workers),
         "--num-raw-conformers",

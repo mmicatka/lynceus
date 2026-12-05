@@ -22,6 +22,7 @@ UNMODELED_SCORE = 0.0
 @dataclass(frozen=True)
 class SelectionParams:
     num_top: int
+    num_uncertain: int
     num_random: int
     seed: int
     id_column: str
@@ -31,13 +32,14 @@ class SelectionParams:
 @dataclass(frozen=True)
 class Selection:
     top: np.ndarray
+    uncertain: np.ndarray
     random: np.ndarray
     eligible_total: int
     remaining_total: int
 
     @property
     def positions(self) -> np.ndarray:
-        return np.sort(np.concatenate([self.top, self.random]))
+        return np.sort(np.concatenate([self.top, self.uncertain, self.random]))
 
 
 def id_column_type(file: str, id_column: str) -> pa.DataType:
@@ -69,6 +71,27 @@ def load_excluded_ids(
             f"Excluded id type {ids.type} does not match featurized id type {id_type}"
         )
     return ids
+
+
+def _select_uncertain(
+    scores: np.ndarray,
+    excluded: np.ndarray,
+    num_uncertain: int,
+) -> np.ndarray:
+    if num_uncertain <= 0:
+        return np.empty(0, dtype=np.int64)
+    candidates = ~np.isnan(scores)
+    candidates[excluded] = False
+    candidate_positions = np.flatnonzero(candidates)
+    n_candidates = len(candidate_positions)
+    k = min(num_uncertain, n_candidates)
+    if k == 0:
+        return np.empty(0, dtype=np.int64)
+    if k == n_candidates:
+        return candidate_positions
+    distance_from_boundary = np.abs(scores[candidate_positions] - 0.5)
+    uncertain = np.argpartition(distance_from_boundary, k - 1)[:k]
+    return np.sort(candidate_positions[uncertain])
 
 
 def _valid_columns(file: str) -> list[str]:
@@ -205,5 +228,9 @@ def select_positions(
     )
     rng = np.random.default_rng(params.seed)
     top, eligible_total = _select_top(scores, params.num_top)
-    random, remaining_total = _select_random(scores, top, params.num_random, rng)
-    return Selection(top, random, eligible_total, remaining_total)
+    uncertain = _select_uncertain(
+        scores, top, 0 if model is None else params.num_uncertain
+    )
+    excluded = np.concatenate([top, uncertain])
+    random, remaining_total = _select_random(scores, excluded, params.num_random, rng)
+    return Selection(top, uncertain, random, eligible_total, remaining_total)

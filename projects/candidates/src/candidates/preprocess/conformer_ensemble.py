@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass
 
 import dimorphite_dl
+import numpy as np
 from rdkit import rdBase
 from rdkit.Chem import (
     AddHs,
@@ -13,7 +14,6 @@ from rdkit.Chem import (
     MolFromSmiles,
     MolToSmiles,
     RemoveHs,
-    rdMolAlign,
     rdMolDescriptors,
 )
 
@@ -22,10 +22,11 @@ rdBase.DisableLog("rdApp.*")
 
 MAX_PROTONATION_VARIANTS = 1
 EMBED_SEED = 1000
-EMBED_MAX_ITERS = 50
-OPTIMIZE_MAX_ITERS = 80
-MIN_RAW_CONFORMERS = 10
-RAW_CONFS_PER_ROTATABLE_BOND = 6
+EMBED_MAX_ITERS = 20
+OPTIMIZE_STAGE1_ITERS = 20
+OPTIMIZE_MAX_ITERS = 120
+MIN_RAW_CONFORMERS = 4
+RAW_CONFS_PER_ROTATABLE_BOND = 4
 PRE_PRUNE_RMSD_THRESHOLD = 0.50
 
 # RT at 298.15 K in kcal/mol
@@ -34,7 +35,7 @@ GAS_CONSTANT_RT_298K = 0.00198720425864083 * 298.15
 
 @dataclass(frozen=True, slots=True)
 class ConformerConfig:
-    num_raw_conformers: int = 40
+    num_raw_conformers: int = 24
     max_conformers: int = 16
     energy_window_kcal: float = 6.0
     rmsd_threshold: float = 0.75
@@ -44,6 +45,7 @@ class ConformerConfig:
     max_protonation_variants: int = MAX_PROTONATION_VARIANTS
     embed_seed: int = EMBED_SEED
     embed_max_iters: int = EMBED_MAX_ITERS
+    optimize_stage1_iters: int = OPTIMIZE_STAGE1_ITERS
     optimize_max_iters: int = OPTIMIZE_MAX_ITERS
 
 
@@ -65,11 +67,17 @@ EMPTY_CONFORMER_RESULT = ConformerResult(
 )
 
 
-def build_embed_params(config: ConformerConfig) -> AllChem.EmbedParameters:
+def build_embed_params(
+    config: ConformerConfig,
+    *,
+    use_random_coords: bool = False,
+) -> AllChem.EmbedParameters:
     params = AllChem.ETKDGv3()
     params.randomSeed = config.embed_seed
     params.maxIterations = config.embed_max_iters
     params.pruneRmsThresh = config.pre_prune_rmsd_threshold
+    params.onlyHeavyAtomsForRMS = True
+    params.useRandomCoords = use_random_coords
     params.numThreads = 1
     return params
 
@@ -95,44 +103,96 @@ def standardize_protonation(smiles: str, max_variants: int) -> tuple[Mol | None,
     return mol, canonical_smiles
 
 
-def _optimize_and_sort(mol: Mol, max_iters: int) -> list[tuple[int, float]]:
-    if AllChem.MMFFHasAllMoleculeParams(mol):
-        results = AllChem.MMFFOptimizeMoleculeConfs(
-            mol, numThreads=1, maxIters=max_iters
-        )
-    else:
-        results = AllChem.UFFOptimizeMoleculeConfs(
-            mol, numThreads=1, maxIters=max_iters
-        )
+def _run_force_field(
+    mol: Mol, use_mmff: bool, max_iters: int
+) -> list[tuple[int, float]]:
+    if use_mmff:
+        return AllChem.MMFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)
+    return AllChem.UFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)
 
+
+def _optimize_and_sort(
+    mol: Mol,
+    config: ConformerConfig,
+) -> list[tuple[int, float]]:
+    use_mmff = AllChem.MMFFHasAllMoleculeParams(mol)
+
+    # Stage 1: short relaxation to resolve steric clashes and drop high-energy outliers.
+    stage1_results = _run_force_field(mol, use_mmff, config.optimize_stage1_iters)
+    conf_energies: list[tuple[int, float]] = []
+    to_remove: list[int] = []
+
+    for conf, (not_converged, energy) in zip(mol.GetConformers(), stage1_results):
+        conf_id = conf.GetId()
+        if not_converged != -1 and math.isfinite(energy):
+            conf_energies.append((conf_id, float(energy)))
+        else:
+            to_remove.append(conf_id)
+
+    if not conf_energies:
+        return []
+
+    min_stage1_energy = min(energy for _, energy in conf_energies)
+    stage1_cutoff = min_stage1_energy + 2.0 * config.energy_window_kcal
+    for conf_id, energy in conf_energies:
+        if energy > stage1_cutoff:
+            to_remove.append(conf_id)
+
+    for conf_id in to_remove:
+        mol.RemoveConformer(conf_id)
+
+    if mol.GetNumConformers() == 0:
+        return []
+
+    # Stage 2: deeper optimization on surviving low-energy conformers only.
+    stage2_results = _run_force_field(mol, use_mmff, config.optimize_max_iters)
     converged = [
         (conf.GetId(), float(energy))
-        for conf, (not_converged, energy) in zip(mol.GetConformers(), results)
+        for conf, (not_converged, energy) in zip(mol.GetConformers(), stage2_results)
         if not_converged != -1 and math.isfinite(energy)
     ]
     converged.sort(key=lambda item: item[1])
     return converged
 
 
-def _symmetry_atom_maps(heavy_mol: Mol) -> list[list[tuple[int, int]]]:
+def _symmetry_permutations(heavy_mol: Mol) -> np.ndarray:
     matches = heavy_mol.GetSubstructMatches(heavy_mol, uniquify=False)
-    return [list(enumerate(match)) for match in matches]
+    return np.asarray(matches, dtype=np.intp)
 
 
-def _symmetry_aware_rmsd(
-    heavy_mol: Mol,
-    prb_id: int,
-    ref_id: int,
-    atom_maps: list[list[tuple[int, int]]],
+def _centered_heavy_coords(heavy_mol: Mol, conf_id: int) -> np.ndarray:
+    coords = heavy_mol.GetConformer(conf_id).GetPositions()
+    return coords - coords.mean(axis=0)
+
+
+def _min_symmetry_rmsd(
+    probe: np.ndarray,
+    reference: np.ndarray,
+    permutations: np.ndarray,
 ) -> float:
-    best_rmsd = float("inf")
-    for atom_map in atom_maps:
-        rmsd = rdMolAlign.AlignMol(
-            heavy_mol, heavy_mol, prbCid=prb_id, refCid=ref_id, atomMap=atom_map
-        )
-        if rmsd < best_rmsd:
-            best_rmsd = rmsd
-    return best_rmsd
+    permuted = reference[permutations]
+    covariance = np.einsum("ni,mnj->mij", probe, permuted)
+    u, singular, vt = np.linalg.svd(covariance)
+    reflection = np.linalg.det(u) * np.linalg.det(vt) < 0
+    singular[reflection, -1] *= -1.0
+    msd = (
+        np.sum(probe * probe)
+        + np.sum(permuted * permuted, axis=(1, 2))
+        - 2.0 * singular.sum(axis=1)
+    ) / probe.shape[0]
+    return float(np.sqrt(max(msd.min(), 0.0)))
+
+
+def _is_diverse(
+    candidate: np.ndarray,
+    kept: list[np.ndarray],
+    permutations: np.ndarray,
+    threshold: float,
+) -> bool:
+    return all(
+        _min_symmetry_rmsd(candidate, reference, permutations) >= threshold
+        for reference in kept
+    )
 
 
 def _filter_and_prune(
@@ -154,20 +214,18 @@ def _filter_and_prune(
         return in_window[: config.max_conformers]
 
     heavy_mol = RemoveHs(mol)
-    atom_maps = _symmetry_atom_maps(heavy_mol)
-    retained: list[tuple[int, float]] = [in_window[0]]
+    permutations = _symmetry_permutations(heavy_mol)
+    retained = [in_window[0]]
+    kept_coords = [_centered_heavy_coords(heavy_mol, in_window[0][0])]
 
     for conf_id, energy in in_window[1:]:
         if len(retained) >= config.max_conformers:
             break
 
-        is_diverse = all(
-            _symmetry_aware_rmsd(heavy_mol, conf_id, kept_id, atom_maps)
-            >= config.rmsd_threshold
-            for kept_id, _ in retained
-        )
-        if is_diverse:
+        coords = _centered_heavy_coords(heavy_mol, conf_id)
+        if _is_diverse(coords, kept_coords, permutations, config.rmsd_threshold):
             retained.append((conf_id, energy))
+            kept_coords.append(coords)
 
     return retained
 
@@ -202,6 +260,7 @@ def generate_ligand_ensemble(
     smiles: str,
     config: ConformerConfig,
     embed_params: AllChem.EmbedParameters,
+    fallback_embed_params: AllChem.EmbedParameters | None = None,
 ) -> ConformerResult:
     base_mol, canonical_smiles = standardize_protonation(
         smiles, config.max_protonation_variants
@@ -222,9 +281,18 @@ def generate_ligand_ensemble(
         params=embed_params,
     )
     if not conf_ids:
-        return EMPTY_CONFORMER_RESULT
+        random_params = fallback_embed_params or build_embed_params(
+            config, use_random_coords=True
+        )
+        conf_ids = AllChem.EmbedMultipleConfs(
+            mol_with_hs,
+            numConfs=raw_confs,
+            params=random_params,
+        )
+        if not conf_ids:
+            return EMPTY_CONFORMER_RESULT
 
-    sorted_confs = _optimize_and_sort(mol_with_hs, config.optimize_max_iters)
+    sorted_confs = _optimize_and_sort(mol_with_hs, config)
     retained = _filter_and_prune(mol_with_hs, sorted_confs, config)
     if not retained:
         return EMPTY_CONFORMER_RESULT
