@@ -15,15 +15,16 @@ class SampleSpec:
     label: str
     seed: int
     num_random: int
+    num_uncertain: int = 0
     num_top: int = 0
     model_path: str | None = None
     exclude_inputs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (self.model_path is None) != (self.num_top == 0):
-            raise ValueError(
-                f"{self.label}: model_path and a positive num_top must be set together"
-            )
+            raise ValueError(f"{self.label}: num_top requires model_path")
+        if (self.model_path is None) != (self.num_uncertain == 0):
+            raise ValueError(f"{self.label}: num_uncertain requires model_path")
 
     @property
     def task_suffix(self) -> str:
@@ -39,8 +40,9 @@ class SampleSpec:
     def shard_arguments(self) -> dict[str, Any]:
         return {
             "seed": self.seed,
-            "num_random": self.num_random,
             "num_top": self.num_top,
+            "num_uncertain": self.num_uncertain,
+            "num_random": self.num_random,
             "model_path": self.model_path or "",
             "exclude_inputs": list(self.exclude_inputs),
         }

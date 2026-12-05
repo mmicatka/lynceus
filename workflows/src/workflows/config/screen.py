@@ -9,6 +9,7 @@ from pydantic import (
     AfterValidator,
     Field,
     NonNegativeFloat,
+    NonNegativeInt,
     PositiveFloat,
     PositiveInt,
     StringConstraints,
@@ -35,9 +36,11 @@ PdbId = Annotated[
 
 Percent = Annotated[float, Field(gt=0, le=100)]
 TopFraction = Annotated[float, Field(ge=0, lt=1)]
+UncertainFraction = Annotated[float, Field(ge=0, lt=1)]
 UnitFraction = Annotated[float, Field(gt=0, le=1)]
 
 DEFAULT_TOP_FRACTION = 0.5
+DEFAULT_UNCERTAIN_FRACTION = 0.25
 WEIGHT_SUM_TOLERANCE = 1e-6
 
 DEFAULT_JACCARD_THRESHOLD = 0.5
@@ -63,26 +66,33 @@ class ValidationConfig(StrictModel):
 
 
 class RoundConfig(StrictModel):
-    top: int = Field(ge=0)
-    random: PositiveInt
+    top: NonNegativeInt
+    uncertain: NonNegativeInt
+    random: NonNegativeInt
 
     @property
     def total(self) -> int:
-        return self.top + self.random
+        return self.top + self.uncertain + self.random
 
     @classmethod
     def random_only(cls, size: PositiveInt) -> Self:
-        return cls(top=0, random=size)
+        return cls(top=0, uncertain=0, random=size)
 
     @classmethod
-    def split(cls, size: PositiveInt, top_fraction: TopFraction) -> Self:
+    def split(
+        cls,
+        size: PositiveInt,
+        top_fraction: TopFraction,
+        uncertain_fraction: UncertainFraction,
+    ) -> Self:
         top = int(size * top_fraction)
-        return cls(top=top, random=size - top)
+        uncertain = int(size * uncertain_fraction)
+        return cls(top=top, uncertain=uncertain, random=size - top - uncertain)
 
 
 class HyperparametersConfig(StrictModel):
-    num_leaves: PositiveInt = 31
-    n_estimators: PositiveInt = 100
+    num_leaves: PositiveInt = 200
+    n_estimators: PositiveInt = 750
     learning_rate: PositiveFloat = 0.1
 
 
@@ -92,6 +102,7 @@ class SurrogateConfig(StrictModel):
     samples_per_round: PositiveInt
     num_rounds: PositiveInt
     top_fraction: TopFraction = DEFAULT_TOP_FRACTION
+    uncertain_fraction: UncertainFraction = DEFAULT_UNCERTAIN_FRACTION
     random_seed: int
     active_percentile: Percent
     hyperparameters: HyperparametersConfig = Field(
@@ -101,7 +112,9 @@ class SurrogateConfig(StrictModel):
     @property
     def rounds(self) -> tuple[RoundConfig, ...]:
         first = RoundConfig.random_only(self.samples_per_round)
-        rest = RoundConfig.split(self.samples_per_round, self.top_fraction)
+        rest = RoundConfig.split(
+            self.samples_per_round, self.top_fraction, self.uncertain_fraction
+        )
         return (first, *(rest for _ in range(self.num_rounds - 1)))
 
     @property

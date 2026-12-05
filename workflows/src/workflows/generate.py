@@ -1,6 +1,5 @@
 # workflows/src/workflows/generate_workflow.py
 
-
 from pathlib import Path
 
 import click
@@ -44,11 +43,15 @@ def _render_workflows(
     return rendered
 
 
-def _write_workflows(rendered: dict[str, str], out_dir: Path) -> list[Path]:
+def _write_workflows(
+    rendered: dict[str, str],
+    out_dir: Path,
+    config_suffix: str,
+) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
     for name, content in rendered.items():
-        path = out_dir / f"{name}.yaml"
+        path = out_dir / f"{name}_{config_suffix}.yaml"
         path.write_text(content)
         paths.append(path)
     return paths
@@ -125,5 +128,6 @@ def generate(
         pod_priority_class_name=pod_priority_class_name,
     )
     rendered = _render_workflows(workflows, configs)
-    for path in _write_workflows(rendered, out_dir):
+    config_suffix = f"{candidates_path.stem}_{templates_path.stem}_{screen_path.stem}"
+    for path in _write_workflows(rendered, out_dir, config_suffix):
         click.secho(f"Generated: {path}", fg="green")

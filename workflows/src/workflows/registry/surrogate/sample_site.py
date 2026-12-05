@@ -117,8 +117,10 @@ def _round_spec(
     return SampleSpec(
         label=_round_label(index),
         seed=surrogate.random_seed + 1 + index,
-        num_random=round_config.random // candidates.candidate_pool.sharding.num_shards,
         num_top=round_config.top // candidates.candidate_pool.sharding.num_shards,
+        num_uncertain=round_config.uncertain
+        // candidates.candidate_pool.sharding.num_shards,
+        num_random=round_config.random // candidates.candidate_pool.sharding.num_shards,
         model_path=_round_model_path(index, round_config, layout),
         exclude_inputs=tuple(exclusions),
     )
