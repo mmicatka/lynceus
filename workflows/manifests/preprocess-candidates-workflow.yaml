@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Workflow
 metadata:
-  generateName: ptprb-10m-100k-valid-5-rounds-10k-preprocess-candidates-
+  generateName: pgk2-10m-100k-valid-20-rounds-4k-preprocess-candidates-
 spec:
   entrypoint: main-dag
   serviceAccountName: argo-workflow
@@ -241,16 +241,14 @@ spec:
         default: auto
       - name: batch_size
         default: '10000'
-      - name: chunk_size
-        default: '25'
       - name: num_raw_conformers
-        default: '32'
+        default: '24'
       - name: max_conformers
         default: '16'
       - name: energy_window_kcal
         default: '6.0'
       - name: rmsd_threshold
-        default: '0.75'
+        default: '0.5'
       - name: scratch_dir
         default: 'null'
     retryStrategy:
@@ -268,8 +266,6 @@ spec:
         except: base_path = r'''{{inputs.parameters.base_path}}'''
         try: batch_size = json.loads(r'''{{inputs.parameters.batch_size}}''')
         except: batch_size = r'''{{inputs.parameters.batch_size}}'''
-        try: chunk_size = json.loads(r'''{{inputs.parameters.chunk_size}}''')
-        except: chunk_size = r'''{{inputs.parameters.chunk_size}}'''
         try: energy_window_kcal = json.loads(r'''{{inputs.parameters.energy_window_kcal}}''')
         except: energy_window_kcal = r'''{{inputs.parameters.energy_window_kcal}}'''
         try: input_prefix = json.loads(r'''{{inputs.parameters.input_prefix}}''')
@@ -293,7 +289,7 @@ spec:
 
         import os
         import subprocess
-        cmd = ['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--chunk-size', str(chunk_size), '--num-workers', str(num_workers), '--num-raw-conformers', str(num_raw_conformers), '--max-conformers', str(max_conformers), '--energy-window-kcal', str(energy_window_kcal), '--rmsd-threshold', str(rmsd_threshold)]
+        cmd = ['preprocess-candidate-shard', '--source-root', base_path, '--input', os.path.join(base_path, input_prefix, source), '--output', os.path.join(base_path, output_prefix, source), '--manifest-dir', os.path.join(base_path, manifest_prefix), '--batch-size', str(batch_size), '--num-workers', str(num_workers), '--num-raw-conformers', str(num_raw_conformers), '--max-conformers', str(max_conformers), '--energy-window-kcal', str(energy_window_kcal), '--rmsd-threshold', str(rmsd_threshold)]
         if scratch_dir is not None:
             cmd.extend(['--scratch-dir', scratch_dir])
         subprocess.run(cmd, check=True)

@@ -52,6 +52,7 @@ samples:
       - topological_torsion
       - usrcat
       - whim
+      - conformer_3d
 
   5m:
     num_samples: 5000000
