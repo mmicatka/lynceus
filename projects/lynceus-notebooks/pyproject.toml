@@ -3,14 +3,24 @@ name = "lynceus-notebooks"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-authors = [
-    { name = "Mike Micatka", email = "mike.micatka@gmail.com" }
-]
+authors = [{ name = "Mike Micatka", email = "mike.micatka@gmail.com" }]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "joblib>=1.6.0",
+    "jupyter>=1.1.1",
+    "lynceus-core",
+    "numpy>=2.5.4",
+    "polars>=2.0.0",
+    "pyarrow>=26.0.0",
+    "scipy>=1.18.1",
+    "seaborn>=0.13.2",
+    "surrogate-model",
+    "tabulate>=0.10.0",
+]
 
-[project.scripts]
-lynceus-notebooks = "lynceus_notebooks:main"
+[tool.uv.sources]
+lynceus-core = { workspace = true }
+surrogate-model = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

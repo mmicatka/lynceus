@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from lynceus-notebooks!")
+# projects/lynceus-notebooks/src/lynceus_notebooks/__init__.py
