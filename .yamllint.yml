@@ -3,6 +3,7 @@ extends: default
 
 ignore: |
   .venv/
+  workflows/manifests
 
 rules:
   comments:
