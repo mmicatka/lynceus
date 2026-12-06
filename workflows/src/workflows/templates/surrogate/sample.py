@@ -43,8 +43,9 @@ def surrogate_sample_template(
     preprocessed_input_prefix: str,
     output_prefix: str,
     seed: int,
-    num_random: int,
     num_top: int,
+    num_uncertain: int,
+    num_random: int,
     model_path: str,
     exclude_inputs: list[str],
 ) -> None:
@@ -63,13 +64,18 @@ def surrogate_sample_template(
         os.path.join(base_path, output_prefix, source),
         "--num-random",
         str(num_random),
-        "--num-top",
-        str(num_top),
         "--seed",
         str(seed),
     ]
     if model_path:
-        command += ["--model", os.path.join(base_path, model_path)]
+        command += [
+            "--model",
+            os.path.join(base_path, model_path),
+            "--num-top",
+            str(num_top),
+            "--num-uncertain",
+            str(num_uncertain),
+        ]
     for pattern in exclude_inputs:
         command += ["--exclude-input", os.path.join(base_path, pattern)]
     subprocess.run(command, check=True)

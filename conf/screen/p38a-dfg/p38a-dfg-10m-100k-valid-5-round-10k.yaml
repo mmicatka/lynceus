@@ -46,3 +46,4 @@ filter:
     samples_per_round: 10000
     num_rounds: 5
     top_fraction: 0.5
+    uncertain_fraction: 0.25

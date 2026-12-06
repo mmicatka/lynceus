@@ -41,17 +41,24 @@ logger = get_lynceus_logger()
 
 
 def _require_consistent_mode(
-    model_path: str | None, num_top: int, num_uncertain: int, num_random: int
+    model_path: str | None,
+    num_top: int,
+    num_uncertain: int,
+    num_random: int,
+    uncertain_min_quantile: float,
+    uncertain_max_quantile: float,
 ) -> None:
     if num_top > 0 and model_path is None:
         raise click.UsageError("--num-top requires --model.")
-    if model_path is not None and num_top == 0:
-        raise click.UsageError("--model requires --num-top greater than 0.")
-    if model_path is not None and num_uncertain == 0:
-        raise click.UsageError("--model requires --num-uncertain greater than 0.")
+    if num_uncertain > 0 and model_path is None:
+        raise click.UsageError("--num-uncertain requires --model.")
     if num_top + num_random + num_uncertain == 0:
         raise click.UsageError(
             "At least one of --num-top, --num-random, --num-uncertain must be positive."
+        )
+    if num_uncertain > 0 and uncertain_min_quantile >= uncertain_max_quantile:
+        raise click.UsageError(
+            "--uncertain-min-quantile must be less than --uncertain-max-quantile."
         )
 
 
@@ -64,6 +71,9 @@ def _expected_state(
 ) -> dict:
     state: dict = {
         "num_top": params.num_top,
+        "num_uncertain": params.num_uncertain,
+        "uncertain_min_quantile": params.uncertain_min_quantile,
+        "uncertain_max_quantile": params.uncertain_max_quantile,
         "num_random": params.num_random,
         "seed": params.seed,
     }
@@ -200,6 +210,20 @@ def _warn_shortfalls(
     help="Number of uniformly sampled rows to add from the eligible rows.",
 )
 @click.option(
+    "--uncertain-min-quantile",
+    default=0.01,
+    show_default=True,
+    type=click.FloatRange(0.0, 1.0),
+    help="Lower rank quantile bound (inclusive) for --num-uncertain.",
+)
+@click.option(
+    "--uncertain-max-quantile",
+    default=0.25,
+    show_default=True,
+    type=click.FloatRange(0.0, 1.0),
+    help="Upper rank quantile bound (exclusive) for --num-uncertain.",
+)
+@click.option(
     "--model",
     "model_path",
     default=None,
@@ -254,6 +278,8 @@ def sample_candidates(
     num_top: int,
     num_uncertain: int,
     num_random: int,
+    uncertain_min_quantile: float,
+    uncertain_max_quantile: float,
     model_path: str | None,
     features: tuple[str, ...],
     exclude_inputs: tuple[str, ...],
@@ -262,7 +288,14 @@ def sample_candidates(
     seed: int,
     scratch_dir: str | None,
 ) -> None:
-    _require_consistent_mode(model_path, num_top, num_uncertain, num_random)
+    _require_consistent_mode(
+        model_path,
+        num_top,
+        num_uncertain,
+        num_random,
+        uncertain_min_quantile,
+        uncertain_max_quantile,
+    )
     click.echo(f"Sampling from {featurized_input} and {preprocessed_input}...")
 
     identifier = Path(output_path).stem

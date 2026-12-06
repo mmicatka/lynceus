@@ -2,10 +2,7 @@
 extends: default
 
 ignore: |
-  venv/
   .venv/
-  env/
-  .env/
   workflows/manifests
 
 rules:

@@ -1,13 +1,13 @@
 ---
-name: ptprb-10m-100k-valid-5-rounds-10k
+name: pgk2-1m-100k-valid-10-rounds-8k
 
-candidates: 10m
+candidates: 1m
 
 targets:
   ensembles:
-    - id: "PTPRB_Single"
+    - id: "PGK2_Single"
       members:
-        - pdb_id: 2AHS
+        - pdb_id: 6IIU
           weight: 1.0
   min_pocket_score: 10.0
 
@@ -25,10 +25,12 @@ filter:
       - topological_torsion
       - usrcat
       - whim
+      - conformer_3d
     random_seed: 1000
     validation:
       size: 100000
       seed: 1000
-    samples_per_round: 10000
-    num_rounds: 5
+    samples_per_round: 8192
+    num_rounds: 10
     top_fraction: 0.5
+    uncertain_fraction: 0.45

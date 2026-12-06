@@ -6,8 +6,6 @@ IMAGE_PREFIX := $(REGISTRY)/lynceus
 TEMPLATES_CONFIG ?= conf/templates.yaml
 CANDIDATES_CONFIG ?= conf/candidates.yaml
 
-SCREEN_CONFIG ?= conf/screen/ptprb/ptprb-10m-100k-valid-5-rounds-10k.yaml
-
 NAMESPACE ?= workflows
 VERSION ?= 0.1.0
 
@@ -55,18 +53,20 @@ generate-workflows:
 		$(if $(PRIORITY),--priority $(PRIORITY)) \
 		$(if $(POD_PRIORITY_CLASS),--pod-priority-class $(POD_PRIORITY_CLASS))
 
+CONFIG_SUFFIX := $(basename $(notdir $(CANDIDATES_CONFIG)))_$(basename $(notdir $(TEMPLATES_CONFIG)))_$(basename $(notdir $(SCREEN_CONFIG)))
+
 submit-workflows: generate-workflows
 	@echo "Submitting workflows: $(WORKFLOWS) to namespace $(NAMESPACE)..."
-	@for wf in $(WORKFLOWS); do \
-		argo submit -n $(NAMESPACE) $(OUT_DIR)/$$wf.yaml; \
+	@set -e; for wf in $(WORKFLOWS); do \
+		argo submit -n $(NAMESPACE) "$(OUT_DIR)/$${wf}_$(CONFIG_SUFFIX).yaml"; \
 	done
 
 generate: generate-workflows
 
 lint-argo: generate
 	@echo "Linting generated manifests..."
-	@for wf in $(WORKFLOWS); do \
-		argo lint $(OUT_DIR)/$$wf.yaml; \
+	@set -e; for wf in $(WORKFLOWS); do \
+		argo lint "$(OUT_DIR)/$${wf}_$(CONFIG_SUFFIX).yaml"; \
 	done
 
 lint-python:
