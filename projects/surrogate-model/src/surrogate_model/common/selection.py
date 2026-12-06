@@ -82,6 +82,7 @@ def _select_uncertain(
     rng: np.random.Generator,
     min_quantile: float,
     max_quantile: float,
+    rank_decay: float = 0.75,
 ) -> np.ndarray:
     if num_uncertain <= 0:
         return np.empty(0, dtype=np.int64)
@@ -104,7 +105,18 @@ def _select_uncertain(
     k = min(num_uncertain, len(band_positions))
     if k == 0:
         return np.empty(0, dtype=np.int64)
-    return np.sort(rng.choice(band_positions, size=k, replace=False))
+    if k == len(band_positions):
+        return np.sort(band_positions)
+
+    if rank_decay > 0.0:
+        ranks = np.arange(1, len(band_positions) + 1, dtype=np.float64)
+        weights = ranks ** (-rank_decay)
+        probs = weights / weights.sum()
+    else:
+        probs = None
+
+    chosen = rng.choice(band_positions, size=k, replace=False, p=probs)
+    return np.sort(chosen)
 
 
 def _valid_columns(file: str) -> list[str]:

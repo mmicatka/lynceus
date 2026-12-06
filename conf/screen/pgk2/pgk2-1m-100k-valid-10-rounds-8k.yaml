@@ -1,5 +1,5 @@
 ---
-name: pgk2-1m-100k-valid-20-rounds-2k
+name: pgk2-1m-100k-valid-10-rounds-8k
 
 candidates: 1m
 
@@ -30,7 +30,7 @@ filter:
     validation:
       size: 100000
       seed: 1000
-    samples_per_round: 2048
-    num_rounds: 20
+    samples_per_round: 8192
+    num_rounds: 10
     top_fraction: 0.5
-    uncertain_fraction: 0.25
+    uncertain_fraction: 0.45

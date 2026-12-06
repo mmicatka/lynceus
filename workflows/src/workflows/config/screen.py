@@ -40,7 +40,7 @@ UncertainFraction = Annotated[float, Field(ge=0, lt=1)]
 UnitFraction = Annotated[float, Field(gt=0, le=1)]
 
 DEFAULT_TOP_FRACTION = 0.5
-DEFAULT_UNCERTAIN_FRACTION = 0.25
+DEFAULT_UNCERTAIN_FRACTION = 0.45
 WEIGHT_SUM_TOLERANCE = 1e-6
 
 DEFAULT_JACCARD_THRESHOLD = 0.5

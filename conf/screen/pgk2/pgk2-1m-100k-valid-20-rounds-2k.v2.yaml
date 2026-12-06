@@ -1,0 +1,36 @@
+---
+name: pgk2-1m-100k-valid-20-rounds-2k-v2
+
+candidates: 1m
+
+targets:
+  ensembles:
+    - id: "PGK2_Single"
+      members:
+        - pdb_id: 6IIU
+          weight: 1.0
+  min_pocket_score: 10.0
+
+filter:
+  surrogate:
+    active_percentile: 1.0
+    feature_types:
+      - atom_pair
+      - autocorr
+      - descriptors
+      - ecfp
+      - functional_groups
+      - morse
+      - rdf
+      - topological_torsion
+      - usrcat
+      - whim
+      - conformer_3d
+    random_seed: 1000
+    validation:
+      size: 100000
+      seed: 1000
+    samples_per_round: 2048
+    num_rounds: 20
+    top_fraction: 0.5
+    uncertain_fraction: 0.45
