@@ -14,7 +14,7 @@ from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FixedLocator, FuncFormatter
 
 from lynceus_notebooks.metrics.common import BEDROC_PREFIX, fraction_label
 
@@ -330,6 +330,9 @@ def _format_sample_count(value: float, _: int) -> str:
     return f"{int(value)}"
 
 
+BUDGET_PALETTE = ("#312e81", "#0f766e", "#f59e0b", "#e11d48")
+
+
 def plot_sample_budget_comparison(
     results_by_round_size: Mapping[int, pl.DataFrame],
     metric: MetricLine | str,
@@ -339,7 +342,7 @@ def plot_sample_budget_comparison(
     subtitle: str | None = None,
     ylabel: str | None = None,
     log_x: bool = True,
-    ylim: tuple[float, float] = (0.0, 1.05),
+    ylim: tuple[float, float] = (0.18, 0.58),
     dpi: int = 300,
 ) -> Figure:
     owns_fig = ax is None
@@ -360,23 +363,25 @@ def plot_sample_budget_comparison(
 
         samples = (frame["round"].to_numpy() + 1) * round_size
         values = frame[line.key].to_numpy()
-        color = LINE_PALETTE[index % len(LINE_PALETTE)]
+        color = BUDGET_PALETTE[index % len(BUDGET_PALETTE)]
 
         ax.plot(
             samples,
             values,
             color=color,
-            linewidth=2.2,
+            linewidth=2.0,
+            alpha=0.9,
             marker="o",
-            markersize=5.0,
-            markerfacecolor="white",
-            markeredgewidth=1.8,
+            markersize=3.5,
             label=f"{round_size:,} / round",
             zorder=3,
         )
 
     if log_x:
         ax.set_xscale("log")
+        ax.xaxis.set_major_locator(
+            FixedLocator([2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000])
+        )
     else:
         ax.set_xlim(left=0)
 
@@ -392,8 +397,7 @@ def plot_sample_budget_comparison(
     ax.legend(
         title="Batch size",
         frameon=False,
-        loc="center left",
-        bbox_to_anchor=(1.02, 0.5),
+        loc="lower right",
     )
 
     fig = _figure_of(ax)
