@@ -40,6 +40,8 @@ class MetricLine:
 class Panel:
     title: str
     lines: Sequence[MetricLine | str]
+    subtitle: str | None = None
+    ylabel: str | None = None
 
 
 @dataclass(frozen=True)
@@ -53,17 +55,35 @@ def fraction_lines(prefix: str, fractions: Sequence[float]) -> list[MetricLine]:
     return [
         MetricLine(
             key=f"{prefix}@{fraction_label(fraction)}",
-            label=f"{prefix.capitalize()}@{fraction_label(fraction)}",
+            label=f"Top {fraction_label(fraction)}",
         )
         for fraction in fractions
     ]
 
 
+def _bedroc_alpha(column: str) -> str:
+    return column[len(BEDROC_PREFIX) :].strip(" ()_=")
+
+
+def _bedroc_sort_key(column: str) -> float:
+    try:
+        return float(_bedroc_alpha(column))
+    except ValueError:
+        return 0.0
+
+
 def bedroc_lines(results: pl.DataFrame) -> list[MetricLine]:
+    columns = sorted(
+        (col for col in results.columns if col.startswith(BEDROC_PREFIX)),
+        key=_bedroc_sort_key,
+        reverse=True,
+    )
     return [
-        MetricLine(key=column)
-        for column in results.columns
-        if column.startswith(BEDROC_PREFIX)
+        MetricLine(
+            key=column,
+            label=f"α = {alpha}" if (alpha := _bedroc_alpha(column)) else column,
+        )
+        for column in columns
     ]
 
 
@@ -85,10 +105,24 @@ def _style_axes(
     title: str,
     xlabel: str,
     ylabel: str | None = None,
-    title_pad: float = 14.0,
+    subtitle: str | None = None,
+    title_pad: float = 12.0,
 ) -> None:
+    if subtitle is not None:
+        ax.text(
+            0.0,
+            1.025,
+            subtitle,
+            transform=ax.transAxes,
+            fontsize=9.5,
+            color=MUTED,
+            va="bottom",
+            ha="left",
+        )
+        title_pad = 24.0
+
     ax.set_title(
-        title, fontsize=12, fontweight="bold", loc="left", pad=title_pad, color=INK
+        title, fontsize=11.5, fontweight="bold", loc="left", pad=title_pad, color=INK
     )
     ax.set_xlabel(xlabel, fontsize=10, color=MUTED, labelpad=8)
     if ylabel is not None:
@@ -127,6 +161,8 @@ def _spread(values: Sequence[float], min_gap: float) -> list[float]:
 def _draw_panel(
     ax: Axes,
     panel: Panel,
+    panel_title: str,
+    xlabel: str,
     frame: pl.DataFrame,
     rounds: np.ndarray,
     ylim: tuple[float, float],
@@ -147,11 +183,11 @@ def _draw_panel(
             rounds,
             series,
             color=color,
-            linewidth=2.4,
+            linewidth=2.2,
             marker="o",
-            markersize=6.5,
+            markersize=6.0,
             markerfacecolor="white",
-            markeredgewidth=2.2,
+            markeredgewidth=2.0,
             zorder=3,
         )
 
@@ -164,12 +200,12 @@ def _draw_panel(
             xytext=(8, 0),
             textcoords="offset points",
             va="center",
-            fontsize=9,
-            fontweight="medium",
+            fontsize=9.5,
+            fontweight="normal",
             color=color,
         )
 
-    _style_axes(ax, panel.title, "Round")
+    _style_axes(ax, panel_title, xlabel, panel.ylabel, panel.subtitle)
     ax.set_xticks(rounds)
     ax.set_xlim(rounds.min() - 0.15, rounds.max() + 0.15)
     ax.set_ylim(*ylim)
@@ -179,17 +215,19 @@ def plot_metric_panels(
     results: pl.DataFrame,
     panels: Sequence[Panel],
     run: str | None = None,
-    panel_width: float = 5.5,
-    height: float = 4.4,
-    wspace: float = 0.55,
-    right_margin: float = 0.9,
-    dpi: int = 150,
+    xlabel: str = "Active Learning Round",
+    title: str | None = None,
+    panel_labels: bool = True,
+    panel_width: float = 5.2,
+    height: float = 3.8,
+    wspace: float = 0.78,
+    right_margin: float = 0.86,
+    dpi: int = 300,
     ylim: tuple[float, float] = (0.0, 1.05),
-    min_label_gap: float = 0.045,
+    min_label_gap: float = 0.06,
 ) -> Figure:
     frame = results.filter(pl.col("run") == _resolve_run(results, run)).sort("round")
-    rounds = frame["round"].to_numpy()
-
+    rounds = frame["round"].to_numpy() + 1
     fig, axes = plt.subplots(
         1,
         len(panels),
@@ -199,8 +237,15 @@ def plot_metric_panels(
         gridspec_kw={"wspace": wspace},
     )
     fig.subplots_adjust(right=right_margin)
-    for ax, panel in zip(axes[0], panels):
-        _draw_panel(ax, panel, frame, rounds, ylim, min_label_gap)
+    if title is not None:
+        fig.suptitle(title, fontsize=13, fontweight="bold", color=INK, y=1.03)
+
+    add_prefix = panel_labels and len(panels) > 1
+    for index, (ax, panel) in enumerate(zip(axes[0], panels)):
+        panel_title = (
+            f"({chr(97 + index)}) {panel.title}" if add_prefix else panel.title
+        )
+        _draw_panel(ax, panel, panel_title, xlabel, frame, rounds, ylim, min_label_gap)
     return _close(fig)
 
 
