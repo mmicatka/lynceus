@@ -3,37 +3,77 @@
 
 import numpy as np
 import polars as pl
+from numpy.typing import DTypeLike
 
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
 
 
-def load_and_clean_data(features: pl.DataFrame, labels: pl.DataFrame) -> pl.DataFrame:
-    df = features.filter(pl.all_horizontal(pl.col("^.*_valid$")))
-    df = df.unique(subset=["id"], keep="first")
+def load_and_clean_data(
+    feature_paths: list[str],
+    labels_paths: list[str],
+    features: list[str],
+) -> pl.DataFrame:
+    lf_features = (
+        pl.scan_parquet(feature_paths)
+        .filter(pl.all_horizontal(pl.col("^.*_valid$")))
+        .select(["id", *features])
+        .unique(subset=["id"], keep="first")
+    )
 
-    labels = labels.filter(pl.col(AFFINITY_COLUMN_NAME) < 0)
-    labels = labels.unique(subset=["id"], keep="first")
+    lf_labels = (
+        pl.scan_parquet(labels_paths)
+        .select(["id", AFFINITY_COLUMN_NAME])
+        .filter(pl.col(AFFINITY_COLUMN_NAME) < 0)
+        .unique(subset=["id"], keep="first")
+    )
 
-    df_clean = df.join(labels, on="id", how="inner")
-
-    return df_clean
+    return lf_features.join(lf_labels, on="id", how="inner").collect()
 
 
-def flatten_features(df: pl.DataFrame, feature_cols=None) -> np.ndarray:
-    if feature_cols is None:
-        feature_cols = []
+def _col_width(series: pl.Series) -> int:
+    if isinstance(series.dtype, pl.List):
+        first_len = series.list.len().drop_nulls().first()
+        if isinstance(first_len, int):
+            return first_len
+        return 0
+    if isinstance(series.dtype, pl.Array):
+        return series.dtype.size
+    return 1
 
-    feature_arrays = []
 
-    for col in feature_cols:
-        arr = df[col].to_numpy()
+def _col_to_2d_array(series: pl.Series, width: int, dtype: DTypeLike) -> np.ndarray:
+    if isinstance(series.dtype, pl.List):
+        arr = series.list.to_array(width).to_numpy()
+    else:
+        arr = series.to_numpy()
 
-        if arr.ndim == 1 and hasattr(arr[0], "__len__"):
-            arr = np.stack(arr)
+    if arr.ndim == 1:
+        arr = arr[:, None]
 
-        feature_arrays.append(arr)
+    return arr.astype(dtype, copy=False)
 
-    return np.hstack(feature_arrays)
+
+def flatten_features(
+    df: pl.DataFrame,
+    feature_cols: list[str] | None = None,
+    dtype: DTypeLike = np.float32,
+) -> np.ndarray:
+    if not feature_cols:
+        return np.empty((len(df), 0), dtype=dtype)
+
+    n_rows = len(df)
+    col_widths = [_col_width(df[col]) for col in feature_cols]
+
+    x = np.empty((n_rows, sum(col_widths)), dtype=dtype)
+    offset = 0
+    for col, width in zip(feature_cols, col_widths):
+        if width > 0:
+            x[:, offset : offset + width] = _col_to_2d_array(
+                df[col], width, dtype=dtype
+            )
+            offset += width
+
+    return x
 
 
 def compute_labels(raw: pl.Series | np.ndarray, threshold: float) -> np.ndarray:
@@ -50,15 +90,12 @@ def prepare_dataset(
     labels_paths: list[str],
     features: list[str],
     threshold: float,
+    dtype: DTypeLike = np.float32,
 ) -> tuple[np.ndarray, np.ndarray]:
-    raw_features = pl.read_parquet(feature_paths)
-    raw_labels = pl.read_parquet(labels_paths)
+    df_cleaned = load_and_clean_data(feature_paths, labels_paths, features)
 
-    df_cleaned = load_and_clean_data(raw_features, raw_labels)
-
-    x = flatten_features(df_cleaned, features)
-    y_raw = df_cleaned["affinity_kcal_mol"]
-
-    y_label = compute_labels(y_raw, threshold=threshold)
+    y_label = compute_labels(df_cleaned[AFFINITY_COLUMN_NAME], threshold=threshold)
+    x = flatten_features(df_cleaned, features, dtype=dtype)
+    del df_cleaned
 
     return x, y_label

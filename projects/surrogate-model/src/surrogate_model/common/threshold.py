@@ -36,7 +36,9 @@ def _compute_active_threshold(
     return threshold
 
 
-def get_validation_threshold(validation_path: str, active_percentile: float) -> float:
+def get_validation_threshold(
+    validation_path: str, active_percentile: float = 0.0
+) -> float:
     validation_manifest_path = f"{validation_path}.manifest.json"
 
     validation_manifest = Manifest(filepath=validation_manifest_path)

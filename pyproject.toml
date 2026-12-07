@@ -17,7 +17,7 @@ dependencies = [
     # workflows
     "workflows",
     # dev
-    "notebooks",
+    "lynceus-notebooks",
     "utils",
 ]
 
@@ -32,8 +32,8 @@ members = [
     "projects/targets",
     # workflows
     "workflows",
-    "notebooks",
     "projects/utils",
+    "projects/lynceus-notebooks",
 ]
 
 [tool.uv.sources]
@@ -48,11 +48,12 @@ targets = { workspace = true }
 workflows = { workspace = true }
 # dev
 notebooks = { workspace = true }
+lynceus-notebooks = { workspace = true }
 utils = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "notebooks",
+    "lynceus-notebooks",
     "mypy>=2.2.0",
     "pandas>=3.0.3",
     "pyarrow>=24.0.0",
