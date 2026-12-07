@@ -7,8 +7,6 @@ from dataclasses import dataclass
 import numpy as np
 import polars as pl
 
-BEDROC_PREFIX = "BEDROC"
-
 ScoresByRound = Mapping[int, np.ndarray]
 
 
@@ -17,6 +15,9 @@ class ValidationSet:
     cleaned: pl.DataFrame
     labels: np.ndarray
     threshold: float
+
+
+BEDROC_PREFIX = "BEDROC"
 
 
 def fraction_label(fraction: float) -> str:

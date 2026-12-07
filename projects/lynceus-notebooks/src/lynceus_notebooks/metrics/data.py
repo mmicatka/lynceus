@@ -1,41 +1,64 @@
 # projects/lynceus-notebooks/src/lynceus_notebooks/metrics/__init__.py
 
 
+import json
 import re
 from pathlib import Path
 
 import polars as pl
-from surrogate_model.common.data import (
-    AFFINITY_COLUMN_NAME,
-    compute_labels,
-    load_and_clean_data,
-)
-from surrogate_model.common.threshold import get_validation_threshold
 
-from .common import ValidationSet
-
-FEATURES_FILE = "features.parquet"
-DOCKING_FILE = "docking.results.parquet"
-ROUND_PATTERN = re.compile(r"round_(\d+)\.model\.joblib")
+from lynceus_notebooks.metrics.common import BEDROC_PREFIX, fraction_label
 
 
-def load_validation(directory: Path) -> ValidationSet:
-    docking_path = directory / DOCKING_FILE
-    cleaned = load_and_clean_data(
-        pl.read_parquet(directory / FEATURES_FILE),
-        pl.read_parquet(docking_path),
-    )
-    threshold = get_validation_threshold(str(docking_path))
-    labels = compute_labels(cleaned[AFFINITY_COLUMN_NAME], threshold=threshold)
-    return ValidationSet(cleaned=cleaned, labels=labels, threshold=threshold)
+def load_results(json_dir: str | Path) -> pl.DataFrame:
+    root = Path(json_dir).expanduser().resolve()
+    paths = sorted(root.rglob("*.json"))
+    if not paths:
+        raise FileNotFoundError(f"No .json files found under {root}")
+
+    rows = []
+    for idx, path in enumerate(paths):
+        data = json.loads(path.read_text())
+        if "metrics" not in data:
+            continue
+        match = re.search(r"(\d+)", path.stem)
+        row = {
+            "run": data["model_type"],
+            "round": int(match.group(1)) if match else idx,
+        }
+        for m in data["metrics"]:
+            frac = fraction_label(m["Top %"] / 100)
+            row[f"recall@{frac}"] = m["Recall"]
+            row[f"ef@{frac}"] = m["EF"]
+            for k, v in m.items():
+                if k.lower().startswith("bedroc"):
+                    suffix = k[len("bedroc") :].strip()
+                    row[f"{BEDROC_PREFIX} {suffix}".strip()] = v
+        rows.append(row)
+    return pl.DataFrame(rows)
 
 
-def discover_models(models_dir: Path) -> dict[int, Path]:
-    found = {
-        int(match.group(1)): path
-        for path in models_dir.iterdir()
-        if (match := ROUND_PATTERN.fullmatch(path.name))
-    }
-    if not found:
-        raise FileNotFoundError(f"no round_*.model.joblib files in {models_dir}")
-    return dict(sorted(found.items()))
+def load_curves(json_dir: str | Path) -> pl.DataFrame:
+    root = Path(json_dir).expanduser().resolve()
+    paths = sorted(root.rglob("*.json"))
+    if not paths:
+        raise FileNotFoundError(f"No .json files found under {root}")
+
+    rows = []
+    for idx, path in enumerate(paths):
+        data = json.loads(path.read_text())
+        if "metrics" not in data:
+            continue
+        match = re.search(r"(\d+)", path.stem)
+        run_name = data["model_type"]
+        round_idx = int(match.group(1)) if match else idx
+        for m in data["metrics"]:
+            rows.append(
+                {
+                    "run": run_name,
+                    "round": round_idx,
+                    "fraction": m["Top %"] / 100,
+                    "recall": m["Recall"],
+                }
+            )
+    return pl.DataFrame(rows)

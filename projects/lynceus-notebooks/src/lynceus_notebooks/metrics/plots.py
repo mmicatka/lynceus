@@ -3,17 +3,20 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Mapping, Protocol
 
 import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
 import seaborn as sns
 from matplotlib.axes import Axes
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
-from matplotlib.ticker import FuncFormatter, PercentFormatter
+from matplotlib.ticker import FuncFormatter
 
-from .common import BEDROC_PREFIX, fraction_label
+from lynceus_notebooks.metrics.common import BEDROC_PREFIX, fraction_label
 
 LINE_PALETTE = ("#0f766e", "#14b8a6", "#f59e0b", "#2563eb", "#7c3aed", "#e11d48")
 ROUND_FIRST = "#312e81"
@@ -37,18 +40,52 @@ class MetricLine:
 
 
 @dataclass(frozen=True)
+class RoundStyle:
+    color: str
+    linewidth: float
+    alpha: float
+
+
+@dataclass(frozen=True)
+class _PlotContext:
+    frame: pl.DataFrame
+    rounds: np.ndarray
+    xlabel: str
+    ylim: tuple[float, float]
+    min_label_gap: float
+
+
+class PanelSpec(Protocol):
+    title: str
+
+    def draw(self, ax: Axes, title: str, ctx: _PlotContext) -> None: ...
+
+
+@dataclass(frozen=True)
 class Panel:
     title: str
     lines: Sequence[MetricLine | str]
     subtitle: str | None = None
     ylabel: str | None = None
 
+    def draw(self, ax: Axes, title: str, ctx: _PlotContext) -> None:
+        _draw_panel(
+            ax,
+            self,
+            title,
+            ctx.xlabel,
+            ctx.frame,
+            ctx.rounds,
+            ctx.ylim,
+            ctx.min_label_gap,
+        )
 
-@dataclass(frozen=True)
-class RoundStyle:
-    color: str
-    linewidth: float
-    alpha: float
+
+def _figure_of(ax: Axes) -> Figure:
+    figure = ax.get_figure()
+    if not isinstance(figure, Figure):
+        raise TypeError(f"expected a Figure, got {type(figure).__name__}")
+    return figure
 
 
 def fraction_lines(prefix: str, fractions: Sequence[float]) -> list[MetricLine]:
@@ -141,13 +178,6 @@ def _close(figure: Figure) -> Figure:
     return figure
 
 
-def _figure_of(ax: Axes) -> Figure:
-    figure = ax.get_figure()
-    if not isinstance(figure, Figure):
-        raise TypeError(f"expected a Figure, got {type(figure).__name__}")
-    return figure
-
-
 def _spread(values: Sequence[float], min_gap: float) -> list[float]:
     order = np.argsort(values)
     placed = np.asarray(values, dtype=float)[order]
@@ -207,13 +237,14 @@ def _draw_panel(
 
     _style_axes(ax, panel_title, xlabel, panel.ylabel, panel.subtitle)
     ax.set_xticks(rounds)
-    ax.set_xlim(rounds.min() - 0.15, rounds.max() + 0.15)
+    pad = max(0.45, 0.035 * (rounds.max() - rounds.min()))
+    ax.set_xlim(rounds.min() - pad, rounds.max() + pad)
     ax.set_ylim(*ylim)
 
 
 def plot_metric_panels(
     results: pl.DataFrame,
-    panels: Sequence[Panel],
+    panels: Sequence[PanelSpec],
     run: str | None = None,
     xlabel: str = "Active Learning Round",
     title: str | None = None,
@@ -221,13 +252,15 @@ def plot_metric_panels(
     panel_width: float = 5.2,
     height: float = 3.8,
     wspace: float = 0.78,
-    right_margin: float = 0.86,
+    right_margin: float = 0.90,
     dpi: int = 300,
     ylim: tuple[float, float] = (0.0, 1.05),
     min_label_gap: float = 0.06,
 ) -> Figure:
     frame = results.filter(pl.col("run") == _resolve_run(results, run)).sort("round")
     rounds = frame["round"].to_numpy() + 1
+    ctx = _PlotContext(frame, rounds, xlabel, ylim, min_label_gap)
+
     fig, axes = plt.subplots(
         1,
         len(panels),
@@ -245,7 +278,7 @@ def plot_metric_panels(
         panel_title = (
             f"({chr(97 + index)}) {panel.title}" if add_prefix else panel.title
         )
-        _draw_panel(ax, panel, panel_title, xlabel, frame, rounds, ylim, min_label_gap)
+        panel.draw(ax, panel_title, ctx)
     return _close(fig)
 
 
@@ -256,93 +289,112 @@ def _round_colors(count: int) -> list[str]:
     return [ROUND_FIRST, *(to_hex(color) for color in middle), ROUND_LAST]
 
 
-def _round_styles(rounds: Sequence[int]) -> dict[int, RoundStyle]:
-    last = len(rounds) - 1
-    styles: dict[int, RoundStyle] = {}
-    for position, (round_index, color) in enumerate(
-        zip(rounds, _round_colors(len(rounds)))
-    ):
-        if position == last:
-            styles[round_index] = RoundStyle(color, 2.6, 1.0)
-        elif position == 0:
-            styles[round_index] = RoundStyle(color, 2.2, 0.88)
-        else:
-            styles[round_index] = RoundStyle(color, 1.4, 0.45)
-    return styles
+def save_panels(
+    fig: Figure,
+    directory: str | Path,
+    names: Sequence[str] | None = None,
+    ext: str = "png",
+    dpi: int | None = None,
+    pad_inches: float = 0.1,
+) -> list[Path]:
+    out_dir = Path(directory)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if not hasattr(fig.canvas, "get_renderer"):
+        FigureCanvasAgg(fig)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+
+    if names is not None and len(names) != len(fig.axes):
+        raise ValueError(f"expected {len(fig.axes)} names, got {len(names)}")
+
+    paths: list[Path] = []
+    for index, ax in enumerate(fig.axes):
+        name = names[index] if names is not None else f"panel_{index}"
+        bbox = (
+            ax.get_tightbbox(renderer)
+            .transformed(fig.dpi_scale_trans.inverted())
+            .padded(pad_inches)
+        )
+        path = out_dir / f"{name}.{ext}"
+        fig.savefig(path, format=ext, dpi=dpi or fig.dpi, bbox_inches=bbox)
+        paths.append(path)
+    return paths
 
 
-def _curve_label(run: str, round_index: int, multiple_runs: bool) -> str:
-    return f"{run} / {round_index}" if multiple_runs else str(round_index)
+def _format_sample_count(value: float, _: int) -> str:
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:g}M"
+    if value >= 1_000:
+        return f"{value / 1_000:g}k"
+    return f"{int(value)}"
 
 
-def plot_gain_curves(
-    curves: pl.DataFrame,
+def plot_sample_budget_comparison(
+    results_by_round_size: Mapping[int, pl.DataFrame],
+    metric: MetricLine | str,
+    run: str | None = None,
     ax: Axes | None = None,
-    guide_fractions: Sequence[float] = (0.01, 0.05, 0.1),
+    title: str | None = None,
+    subtitle: str | None = None,
+    ylabel: str | None = None,
+    log_x: bool = True,
+    ylim: tuple[float, float] = (0.0, 1.05),
+    dpi: int = 300,
 ) -> Figure:
+    owns_fig = ax is None
     if ax is None:
-        _, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+        _, ax = plt.subplots(figsize=(6.8, 4.0), dpi=dpi, layout="constrained")
 
-    runs = curves["run"].unique(maintain_order=True).to_list()
-    rounds = sorted(curves["round"].unique().to_list())
-    styles = _round_styles(rounds)
-    lower = max(float(curves["fraction"].to_numpy().min()), MIN_CURVE_FRACTION)
-
-    for run_index, run in enumerate(runs):
-        linestyle = RUN_LINESTYLES[run_index % len(RUN_LINESTYLES)]
-        for round_index in rounds:
-            subset = curves.filter(
-                (pl.col("run") == run) & (pl.col("round") == round_index)
-            )
-            if subset.is_empty():
-                continue
-            style = styles[round_index]
-            ax.plot(
-                subset["fraction"].to_numpy(),
-                subset["recall"].to_numpy(),
-                color=style.color,
-                linewidth=style.linewidth,
-                alpha=style.alpha,
-                linestyle=linestyle,
-                label=_curve_label(run, round_index, len(runs) > 1),
+    line = _as_line(metric)
+    for index, (round_size, results) in enumerate(
+        sorted(results_by_round_size.items())
+    ):
+        frame = results.filter(pl.col("run") == _resolve_run(results, run)).sort(
+            "round"
+        )
+        if line.key not in frame.columns:
+            raise KeyError(
+                f"metric {line.key!r} not in results for round_size={round_size}"
             )
 
-    baseline = np.geomspace(lower, 1.0, 300)
-    ax.plot(
-        baseline,
-        baseline,
-        color=BASELINE,
-        linestyle=":",
-        linewidth=1.5,
-        label="random",
-        zorder=1,
-    )
+        samples = (frame["round"].to_numpy() + 1) * round_size
+        values = frame[line.key].to_numpy()
+        color = LINE_PALETTE[index % len(LINE_PALETTE)]
 
-    for fraction in guide_fractions:
-        ax.axvline(fraction, color=SPINE, linestyle="--", linewidth=0.9, zorder=0)
-        ax.text(
-            fraction,
-            1.025,
-            fraction_label(fraction),
-            ha="center",
-            va="bottom",
-            fontsize=8.5,
-            color=GUIDE_TEXT,
+        ax.plot(
+            samples,
+            values,
+            color=color,
+            linewidth=2.2,
+            marker="o",
+            markersize=5.0,
+            markerfacecolor="white",
+            markeredgewidth=1.8,
+            label=f"{round_size:,} / round",
+            zorder=3,
         )
 
-    ax.set_xscale("log")
-    ax.set_xlim(lower, 1)
-    ax.set_ylim(0, 1.02)
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda value, _: fraction_label(value)))
-    ax.yaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
+    if log_x:
+        ax.set_xscale("log")
+    else:
+        ax.set_xlim(left=0)
+
+    ax.set_ylim(*ylim)
+    ax.xaxis.set_major_formatter(FuncFormatter(_format_sample_count))
     _style_axes(
         ax,
-        "Cumulative recall by round",
-        "library selected (log scale)",
-        "hits recovered",
-        title_pad=18.0,
+        title or (line.label or line.key),
+        "Cumulative samples",
+        ylabel or (line.label or line.key),
+        subtitle=subtitle,
     )
     ax.legend(
-        title="round", frameon=False, loc="center left", bbox_to_anchor=(1.02, 0.5)
+        title="Batch size",
+        frameon=False,
+        loc="center left",
+        bbox_to_anchor=(1.02, 0.5),
     )
-    return _close(_figure_of(ax))
+
+    fig = _figure_of(ax)
+    return _close(fig) if owns_fig else fig
