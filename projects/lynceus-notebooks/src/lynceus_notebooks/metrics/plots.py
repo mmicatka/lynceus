@@ -56,7 +56,8 @@ class _PlotContext:
 
 
 class PanelSpec(Protocol):
-    title: str
+    @property
+    def title(self) -> str: ...
 
     def draw(self, ax: Axes, title: str, ctx: _PlotContext) -> None: ...
 
@@ -170,7 +171,7 @@ def _style_axes(
     ax.yaxis.grid(True, linestyle="--", linewidth=0.7, color=GRID, zorder=0)
     ax.xaxis.grid(False)
     ax.set_axisbelow(True)
-    ax.tick_params(colors=MUTED, labelsize=9.5)
+    ax.tick_params(colors=MUTED)
 
 
 def _close(figure: Figure) -> Figure:
@@ -275,9 +276,7 @@ def plot_metric_panels(
 
     add_prefix = panel_labels and len(panels) > 1
     for index, (ax, panel) in enumerate(zip(axes[0], panels)):
-        panel_title = (
-            f"({chr(97 + index)}) {panel.title}" if add_prefix else panel.title
-        )
+        panel_title = f"{panel.title}" if add_prefix else panel.title
         panel.draw(ax, panel_title, ctx)
     return _close(fig)
 
@@ -300,22 +299,22 @@ def save_panels(
     out_dir = Path(directory)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    if not hasattr(fig.canvas, "get_renderer"):
-        FigureCanvasAgg(fig)
-    fig.canvas.draw()
-    renderer = fig.canvas.get_renderer()
+    canvas = (
+        fig.canvas if isinstance(fig.canvas, FigureCanvasAgg) else FigureCanvasAgg(fig)
+    )
+    canvas.draw()
+    renderer = canvas.get_renderer()
 
     if names is not None and len(names) != len(fig.axes):
         raise ValueError(f"expected {len(fig.axes)} names, got {len(names)}")
 
     paths: list[Path] = []
     for index, ax in enumerate(fig.axes):
+        tight_bbox = ax.get_tightbbox(renderer)
+        if tight_bbox is None:
+            continue
         name = names[index] if names is not None else f"panel_{index}"
-        bbox = (
-            ax.get_tightbbox(renderer)
-            .transformed(fig.dpi_scale_trans.inverted())
-            .padded(pad_inches)
-        )
+        bbox = tight_bbox.transformed(fig.dpi_scale_trans.inverted()).padded(pad_inches)
         path = out_dir / f"{name}.{ext}"
         fig.savefig(path, format=ext, dpi=dpi or fig.dpi, bbox_inches=bbox)
         paths.append(path)
