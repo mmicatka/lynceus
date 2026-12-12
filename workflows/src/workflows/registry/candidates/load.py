@@ -1,8 +1,6 @@
 # workflows/src/workflows/registry/candidates/load.py
 
 
-# workflows/src/workflows/registry/candidates/load.py
-
 from collections.abc import Callable
 from typing import Any
 
@@ -31,7 +29,6 @@ from workflows.registry.common.manifest_gate import (
     when_unmatched,
 )
 from workflows.templates import (
-    build_clean_prefix_template,
     merge_shards_template,
     plan_shard_candidates_template,
     shard_candidates_template,
@@ -75,17 +72,6 @@ def _manifest_fields(sharding: ShardingConfig) -> dict[str, Any]:
 def _batches_expression(plan_task: Task) -> str:
     manifest = f"tasks['{plan_task.name}'].outputs.parameters.{MANIFEST_OUTPUT}"
     return f"{{{{=toJson(fromJSON({manifest}).batches)}}}}"
-
-
-def _clean_staging_task(name: str, paths: WorkflowPaths) -> Task:
-    return Task(
-        name=name,
-        template=build_clean_prefix_template(name),
-        arguments={
-            "base_path": paths.mount_path,
-            "prefix": paths.staging,
-        },
-    )
 
 
 def _plan_shard_task(
@@ -156,59 +142,23 @@ def build_shard_dag(templates: TemplateFactory, configs: WorkflowConfigs) -> DAG
     return dag
 
 
-def _merge_and_clean_shard_dag(
-    templates: TemplateFactory, paths: WorkflowPaths, memory_limit: str
-) -> DAG:
-    with DAG(
-        name="merge-and-clean-shard",
-        inputs=[Parameter(name="shard_id")],
-    ) as dag:
-        shard_param = "{{inputs.parameters.shard_id}}"
-        staging_shard_dir = f"{paths.staging}/{SHARD_FOLDER_PREFIX}{shard_param}"
-
-        merge_shards = templates.build(TemplateName.MERGE_SHARDS, merge_shards_template)
-        merge = merge_shards(
-            name="merge-shard",
-            arguments={
-                "base_path": paths.mount_path,
-                "input_path": staging_shard_dir,
-                "output_path": f"{paths.merged}/{shard_filename(shard_param)}",
-                "memory_limit": memory_limit,
-            },
-        )
-
-        clean = Task(
-            name="clean-shard",
-            template=build_clean_prefix_template("clean-shard-template"),
-            arguments={
-                "base_path": paths.mount_path,
-                "prefix": staging_shard_dir,
-            },
-        )
-
-        merge >> clean  # type: ignore
-
-    return dag
-
-
 def build_merge_shards_dag(templates: TemplateFactory, configs: WorkflowConfigs) -> DAG:
-    memory_limit = configs.templates.template(
-        TemplateName.MERGE_SHARDS
-    ).resources.limits.memory
-    merge_and_clean_dag = _merge_and_clean_shard_dag(
-        templates, configs.paths, memory_limit
-    )
+    paths = configs.paths
     num_shards = configs.candidates.candidate_pool.sharding.num_shards
+    merge_shards = templates.build(TemplateName.MERGE_SHARDS, merge_shards_template)
 
     with DAG(
         name="merge-shards-dag",
         parallelism=MERGE_SHARDS_PARALLELISM,
     ) as dag:
-        Task(
+        merge_shards(
             name="merge-shards-fanout",
-            template=merge_and_clean_dag,
             with_items=shard_ids(num_shards),
-            arguments={"shard_id": ITEM_PARAM},
+            arguments={
+                "base_path": paths.mount_path,
+                "input_path": f"{paths.staging}/{SHARD_FOLDER_PREFIX}{ITEM_PARAM}",
+                "output_path": f"{paths.merged}/{shard_filename(ITEM_PARAM)}",
+            },
         )
 
     return dag
@@ -362,7 +312,6 @@ def build_load_candidates_dag(
             {MERGED_KEY: True},
             merge_gate,
         )
-        clean_end_task = _clean_staging_task("clean-staging-end", paths)
 
         plan_task >> [check_sharded, check_merged]  # type: ignore
         (
@@ -374,7 +323,7 @@ def build_load_candidates_dag(
             >> merge_task
         )
         check_merged >> merge_task  # type: ignore
-        merge_task >> merged_task >> mark_task >> clean_end_task  # type: ignore
+        merge_task >> merged_task >> mark_task  # type: ignore
 
     return dag
 
