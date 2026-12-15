@@ -8,22 +8,24 @@ from numpy.typing import DTypeLike
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
 
 
+# In surrogate_model/common/data.py
 def load_and_clean_data(
     feature_paths: list[str],
     labels_paths: list[str],
     features: list[str],
+    require_valid: bool = True,
 ) -> pl.DataFrame:
-    lf_features = (
-        pl.scan_parquet(feature_paths)
-        .filter(pl.all_horizontal(pl.col("^.*_valid$")))
-        .select(["id", *features])
-        .unique(subset=["id"], keep="first")
+    lf_features = pl.scan_parquet(feature_paths)
+    if require_valid:
+        lf_features = lf_features.filter(pl.all_horizontal(pl.col("^.*_valid$")))
+
+    lf_features = lf_features.select(["id", *features]).unique(
+        subset=["id"], keep="first"
     )
 
     lf_labels = (
         pl.scan_parquet(labels_paths)
-        .select(["id", AFFINITY_COLUMN_NAME])
-        .filter(pl.col(AFFINITY_COLUMN_NAME) < 0)
+        .select("id", pl.col(AFFINITY_COLUMN_NAME).clip(upper_bound=0.0))
         .unique(subset=["id"], keep="first")
     )
 

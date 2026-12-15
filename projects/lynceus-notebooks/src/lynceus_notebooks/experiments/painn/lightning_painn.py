@@ -102,8 +102,9 @@ class PaiNNLightningModule(L.LightningModule):
         return loss
 
     def validation_step(self, batch: dict[str, torch.Tensor], batch_idx: int) -> None:
-        preds = self(batch["atomic_nums"], batch["coords"], batch["atom_mask"])
-        loss = self.criterion(preds, batch["scores"])
+        with torch.autocast(device_type=self.device.type, enabled=False):
+            preds = self(batch["atomic_nums"], batch["coords"], batch["atom_mask"])
+            loss = self.criterion(preds, batch["scores"])
         self.log(
             "val/loss",
             loss,

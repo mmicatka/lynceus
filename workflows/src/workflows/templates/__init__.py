@@ -10,7 +10,6 @@ from .candidates import (
     shard_candidates_template,
 )
 from .common import (
-    build_clean_prefix_template,
     generate_plan_template,
     merge_shards_template,
     update_manifest_template,
@@ -35,7 +34,6 @@ __all__ = [
     # utils
     "TemplateFactory",
     # common
-    "build_clean_prefix_template",
     "generate_plan_template",
     "merge_shards_template",
     "update_manifest_template",
