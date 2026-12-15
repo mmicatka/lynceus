@@ -2,27 +2,25 @@
 
 
 def merge_shards_template(
-    base_path: str,
-    input_path: str,
-    output_path: str,
+    base_path: str, input_path: str, output_path: str, clean: bool = True
 ):
     import os
     import subprocess
 
-    subprocess.run(
-        [
-            "merge-shards",
-            "--source-root",
-            base_path,
-            "--input",
-            os.path.join(base_path, input_path),
-            "--output",
-            os.path.join(base_path, output_path),
-            "--memory-limit",
-            "6GB",
-        ],
-        check=True,
-    )
+    cmd = [
+        "merge-shards",
+        "--source-root",
+        base_path,
+        "--input",
+        os.path.join(base_path, input_path),
+        "--output",
+        os.path.join(base_path, output_path),
+    ]
+
+    if clean:
+        cmd.extend(["--clean"])
+
+    subprocess.run(cmd, check=True)
 
 
 def verify_shard_layout_template(

@@ -7,9 +7,8 @@ import time
 from pathlib import Path
 
 import click
-import duckdb
+import pyarrow.parquet as pq
 
-from lynceus_core.cli import MemoryLimit
 from lynceus_core.io.staged_io import staged_output
 from lynceus_core.logging import get_lynceus_logger, wide_log
 from lynceus_core.manifest.common import Manifest
@@ -19,9 +18,7 @@ STAGED_OUTPUT_TRANSFERS = 1
 
 logger = get_lynceus_logger()
 
-
 PARQUET_PATTERN = "*.parquet"
-
 RUN_TIME_KEY = "run_time"
 
 
@@ -48,51 +45,42 @@ def _find_input_files(input_glob: str) -> list[str]:
     return sorted({file for match in matches for file in _expand_match(match)})
 
 
-def _connect(memory_limit: str) -> duckdb.DuckDBPyConnection:
-    conn = duckdb.connect()
-    conn.execute("SET arrow_large_buffer_size=true")
-    conn.execute("SET preserve_insertion_order=false")
-    conn.execute(f"SET memory_limit='{memory_limit}'")
-
-    conn.execute("PRAGMA enable_progress_bar")
-    conn.execute("PRAGMA enable_print_progress_bar")
-    return conn
-
-
 def _write_merged_file(
-    conn: duckdb.DuckDBPyConnection,
     input_files: list[str],
-    output_file: str,
+    output_file: Path,
     row_group_size: int,
-) -> None:
-    conn.execute(
-        f"""
-        COPY (SELECT * FROM read_parquet(?))
-        TO '{output_file}'
-        (FORMAT parquet, COMPRESSION zstd, ROW_GROUP_SIZE {int(row_group_size)})
-        """,
-        [input_files],
-    )
+) -> int:
+    schema = pq.read_schema(input_files[0])
+    total_rows = 0
+
+    with pq.ParquetWriter(output_file, schema, compression="zstd") as writer:
+        for file_path in input_files:
+            table = pq.read_table(file_path, schema=schema)
+            writer.write_table(table, row_group_size=row_group_size)
+            total_rows += table.num_rows
+
+    return total_rows
 
 
 def _merge_via_staged_output(
     input_files: list[str],
     output_file: Path,
-    memory_limit: str,
     row_group_size: int,
     scratch_dir: str | None,
-) -> None:
-    conn = _connect(memory_limit)
-    try:
-        with staged_output(
-            output_file.parent,
-            transfers=STAGED_OUTPUT_TRANSFERS,
-            scratch_dir=scratch_dir,
-        ) as local_output:
-            local_file = local_output / output_file.name
-            _write_merged_file(conn, input_files, str(local_file), row_group_size)
-    finally:
-        conn.close()
+) -> int:
+    with staged_output(
+        output_file.parent,
+        transfers=STAGED_OUTPUT_TRANSFERS,
+        scratch_dir=scratch_dir,
+    ) as local_output:
+        local_file = local_output / output_file.name
+        return _write_merged_file(input_files, local_file, row_group_size)
+
+
+def _clean_source_files(input_files: list[str]) -> None:
+    for file_path in input_files:
+        Path(file_path).unlink(missing_ok=True)
+    logger.info("Removed source files", count=len(input_files))
 
 
 @click.command("merge_shards")
@@ -118,13 +106,6 @@ def _merge_via_staged_output(
     help="Output merged parquet file.",
 )
 @click.option(
-    "--memory-limit",
-    "memory_limit",
-    default=None,
-    type=MemoryLimit(),
-    help="DuckDB memory limit, e.g. '48Gi' or '48GB'.",
-)
-@click.option(
     "--row-group-size",
     default=DEFAULT_ROW_GROUP_SIZE,
     show_default=True,
@@ -138,14 +119,19 @@ def _merge_via_staged_output(
     help="Local directory for the merged file before it is copied to --output "
     "(defaults to the system temp directory).",
 )
+@click.option(
+    "--clean",
+    is_flag=True,
+    help="Remove source parquet files after merging.",
+)
 @wide_log(logger)
 def merge_shards(
     source_root: Path,
     input_glob: str,
     output_file: str,
-    memory_limit: str,
     row_group_size: int,
     scratch_dir: str | None,
+    clean: bool,
 ) -> None:
     click.echo(f"Processing merge for {input_glob}...")
 
@@ -171,17 +157,16 @@ def merge_shards(
         input_files=len(input_files),
         output_file=output_file,
         source_root=str(source_root),
-        memory_limit=memory_limit,
         row_group_size=row_group_size,
         scratch_dir=scratch_dir,
+        clean=clean,
     )
 
     start_time = time.perf_counter()
 
-    _merge_via_staged_output(
+    total_rows = _merge_via_staged_output(
         input_files,
         Path(output_file),
-        memory_limit,
         row_group_size,
         scratch_dir,
     )
@@ -190,7 +175,13 @@ def merge_shards(
     manifest.data[RUN_TIME_KEY] = str(datetime.timedelta(seconds=elapsed_time))
     manifest.save()
 
+    if clean:
+        _clean_source_files(input_files)
+
     logger.info(
-        "Finished merging shard", input_glob=input_glob, output_file=output_file
+        "Finished merging shard",
+        input_glob=input_glob,
+        output_file=output_file,
+        total_rows=total_rows,
     )
     click.echo("Done!")
