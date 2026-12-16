@@ -77,7 +77,7 @@ def surrogate_sample_template(
     if model_type is not None:
         cmd.extend(["--model-type", model_type])
 
-    if model_path is not None:
+    if model_path:
         cmd.extend(
             [
                 "--model",

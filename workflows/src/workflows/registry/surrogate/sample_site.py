@@ -225,7 +225,7 @@ def _sample_and_dock(
         name=f"dock-{spec.task_suffix}",
         arguments=docking_arguments(spec, layout),
     )
-    sample_task >> dock_task  # type: ignore
+    sample_task >> dock_task
     return sample_task, dock_task
 
 
@@ -261,7 +261,7 @@ def _build_base_sample_templates(templates: TemplateFactory) -> SampleTemplates:
         ),
         verify_manifest=_build_verify_manifest(templates),
         update_manifest=templates.build(
-            TemplateName.UPDATE_MANIFEST_SURROGATE, update_manifest_template
+            name=TemplateName.UPDATE_MANIFEST_SURROGATE, func=update_manifest_template
         ),
     )
 
@@ -319,8 +319,8 @@ def _wire_stage_rounds(
             stage, spec, layout, train_factory, round_labels[: index + 1]
         )
 
-        previous_task >> sample_task  # type: ignore
-        dock_task >> train_task  # type: ignore
+        previous_task >> sample_task
+        dock_task >> train_task
         previous_task = train_task
 
     return previous_task
@@ -424,7 +424,7 @@ def build_surrogate_site_dag(
             ),
             "filter-stage1-survivors",
         )
-        stage1_final_task >> survivor_task  # type: ignore
+        stage1_final_task >> survivor_task
 
         _wire_stage_rounds(
             surrogate.stage2,

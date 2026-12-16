@@ -45,6 +45,6 @@ def build_surrogate_workflow(configs: WorkflowConfigs) -> Workflow:
                 },
                 with_param=resolve_task.result,
             )
-            resolve_task >> site_task  # type: ignore
+            resolve_task >> site_task
 
     return w

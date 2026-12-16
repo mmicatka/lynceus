@@ -76,7 +76,7 @@ def wide_log(
     def decorator(func: F) -> F:
         signature = inspect.signature(func)
         log = logger or structlog.get_logger(func.__module__)
-        name = func.__qualname__
+        name = func.__qualname__  # ty: ignore[missing-attribute]
 
         if inspect.iscoroutinefunction(func):
 

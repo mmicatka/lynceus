@@ -313,7 +313,7 @@ def build_load_candidates_dag(
             merge_gate,
         )
 
-        plan_task >> [check_sharded, check_merged]  # type: ignore
+        plan_task >> [check_sharded, check_merged]
         (
             check_sharded  # type: ignore
             >> guard_task

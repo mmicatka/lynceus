@@ -33,7 +33,7 @@ def _format_configs(configs: WorkflowConfigs) -> str:
     if hasattr(configs, "model_dump_json"):
         return (
             f"--- WORKFLOW CONFIGURATION ---\n"
-            f"{configs.model_dump_json(indent=2)}\n"
+            f"{configs.model_dump_json(indent=2)}\n"  # ty: ignore[not-callable]
             f"------------------------------"
         )
 

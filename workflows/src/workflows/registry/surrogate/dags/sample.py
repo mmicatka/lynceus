@@ -268,8 +268,8 @@ def build_sample_dag(
                 merge_gate,
             )
 
-            plan_task >> check_merged  # type: ignore
-            write_task >> merge_task  # type: ignore
+            plan_task >> check_merged
+            write_task >> merge_task
             check_merged >> merge_task >> mark_task  # type: ignore
 
     return dag
