@@ -26,7 +26,8 @@ def predict_painn(
 ) -> list[tuple[str, float]]:
     """
     Scores molecules (either (N,) single-conformer or (K, N) multi-conformer)
-    using length-sorted dynamic batching and returns (id, score) pairs in original order.
+    using length-sorted dynamic batching and returns
+     (id, score) pairs in original order.
     """
     model = model.to(device).eval()
     total = len(ids)

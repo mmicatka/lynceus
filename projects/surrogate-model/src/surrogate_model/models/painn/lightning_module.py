@@ -17,6 +17,10 @@ from surrogate_model.models.painn.adapter import (
     PaiNNConfig,
     collate_conformers,
 )
+from surrogate_model.models.painn.model import (
+    PaiNNDockingSurrogate,
+    TailRankingDockingLoss,
+)
 
 
 class PaiNNLightningModule(L.LightningModule):

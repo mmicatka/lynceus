@@ -6,6 +6,8 @@ from contextlib import nullcontext
 import numpy as np
 import torch
 
+from surrogate_model.models.painn.model import PaiNNDockingSurrogate
+
 
 def resolve_device(device: torch.device | None = None) -> torch.device:
     if device is not None:

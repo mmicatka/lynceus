@@ -38,6 +38,7 @@ from surrogate_model.models.painn.lightning_module import (
     PaiNNDataModule,
     PaiNNLightningModule,
 )
+from surrogate_model.models.painn.model import PaiNNDockingSurrogate
 
 logger = get_lynceus_logger()
 
