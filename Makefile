@@ -74,6 +74,7 @@ lint-argo: generate
 
 lint-python:
 	ruff check --fix .
+	ty check
 
 lint-yaml:
 	yamllint .

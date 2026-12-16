@@ -57,6 +57,6 @@ def build_load_targets_dag(
                 },
             )
 
-            download >> manifest  # type: ignore
+            download >> manifest
 
     return load_targets_dag
