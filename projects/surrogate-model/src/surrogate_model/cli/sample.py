@@ -8,7 +8,6 @@ from functools import partial
 from pathlib import Path
 
 import click
-import joblib
 from lynceus_core.io.staged_io import staged_io
 from lynceus_core.logging import get_lynceus_logger, wide_log
 
@@ -16,12 +15,13 @@ from surrogate_model.common.cli import features_option
 from surrogate_model.common.io import (
     DEFAULT_BATCH_SIZE,
     count_rows,
+    load_surrogate,
     resolve_parquet_files,
     verify_written,
     write_aligned_selection,
 )
 from surrogate_model.common.manifest import input_manifest, is_up_to_date
-from surrogate_model.common.model import ProbabilisticClassifier
+from surrogate_model.common.model import SurrogateModel
 from surrogate_model.common.selection import (
     Selection,
     SelectionParams,
@@ -62,13 +62,7 @@ def _require_consistent_mode(
         )
 
 
-def _load_model(model_path: str | None) -> ProbabilisticClassifier | None:
-    return None if model_path is None else joblib.load(model_path)
-
-
-def _expected_state(
-    params: SelectionParams, feature_cols: list[str], model_path: str | None
-) -> dict:
+def _expected_state(params: SelectionParams, model: SurrogateModel | None) -> dict:
     state: dict = {
         "num_top": params.num_top,
         "num_uncertain": params.num_uncertain,
@@ -77,8 +71,11 @@ def _expected_state(
         "num_random": params.num_random,
         "seed": params.seed,
     }
-    if model_path is not None:
-        state["feature_cols"] = feature_cols
+    if model is not None:
+        state["model_type"] = str(model.model_type)
+        state["target_type"] = str(model.target_type)
+        if model.feature_cols:
+            state["feature_cols"] = model.feature_cols
     return state
 
 
@@ -300,6 +297,8 @@ def sample_candidates(
 
     identifier = Path(output_path).stem
     feature_cols = list(features)
+
+    model = load_surrogate(model_path)
     params = SelectionParams(
         num_top=num_top,
         num_uncertain=num_uncertain,
@@ -307,6 +306,8 @@ def sample_candidates(
         seed=seed,
         id_column=id_column,
         batch_size=batch_size,
+        uncertain_min_quantile=uncertain_min_quantile,
+        uncertain_max_quantile=uncertain_max_quantile,
     )
 
     featurized_files = resolve_parquet_files(featurized_input)
@@ -319,7 +320,7 @@ def sample_candidates(
         ),
         output_path,
         source_root,
-        _expected_state(params, feature_cols, model_path),
+        _expected_state(params, model),
     )
 
     if is_up_to_date(manifest, output_path):
@@ -351,12 +352,14 @@ def sample_candidates(
 
     select = partial(
         select_positions,
-        model=_load_model(model_path),
-        feature_cols=feature_cols,
+        model=model,
+        featurized_files=featurized_files,
+        preprocessed_files=preprocessed_files,
         excluded_ids=excluded_ids,
         total_rows=total_rows,
         params=params,
     )
+
     selection = _stage_and_write(
         featurized_files,
         preprocessed_files,

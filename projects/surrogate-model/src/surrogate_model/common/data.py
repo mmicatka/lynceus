@@ -5,6 +5,8 @@ import numpy as np
 import polars as pl
 from numpy.typing import DTypeLike
 
+from surrogate_model.common.model import TargetType
+
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
 
 
@@ -92,12 +94,17 @@ def prepare_dataset(
     labels_paths: list[str],
     features: list[str],
     threshold: float,
+    target_type: TargetType = TargetType.BINARY,
     dtype: DTypeLike = np.float32,
 ) -> tuple[np.ndarray, np.ndarray]:
     df_cleaned = load_and_clean_data(feature_paths, labels_paths, features)
 
-    y_label = compute_labels(df_cleaned[AFFINITY_COLUMN_NAME], threshold=threshold)
+    raw_affinity = df_cleaned[AFFINITY_COLUMN_NAME]
+    if target_type == TargetType.BINARY:
+        y = compute_labels(raw_affinity, threshold=threshold)
+    else:
+        y = raw_affinity.to_numpy().astype(np.float32, copy=False)
+
     x = flatten_features(df_cleaned, features, dtype=dtype)
     del df_cleaned
-
-    return x, y_label
+    return x, y

@@ -1,13 +1,12 @@
 # projects/surrogate-model/src/surrogate_model/common/cli.py
 
-
 from collections.abc import Callable
 from typing import TypeVar
 
 import click
 from lynceus_core.features import MOLECULAR_FEATURES
 
-from surrogate_model.common.model import DEFAULT_MODEL_TYPE, ModelType
+from surrogate_model.common.model import DEFAULT_MODEL_TYPE, ModelType, TargetType
 
 F = TypeVar("F", bound=Callable)
 
@@ -33,4 +32,17 @@ def model_type_option(func: F) -> F:
         show_default=True,
         callback=lambda _ctx, _param, value: ModelType(value.lower()),
         help="Surrogate model architecture to train.",
+    )(func)
+
+
+def target_type_option(func: F) -> F:
+    return click.option(
+        "--target-type",
+        "target_type",
+        type=click.Choice(list(TargetType), case_sensitive=False),
+        default=None,
+        callback=lambda _ctx, _param, value: (
+            None if value is None else TargetType(value.lower())
+        ),
+        help="Target formulation (defaults to the model's native target).",
     )(func)

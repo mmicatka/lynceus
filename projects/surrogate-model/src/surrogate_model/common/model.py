@@ -1,87 +1,119 @@
 # projects/surrogate-model/src/surrogate_model/common/model.py
 
-
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
-import lightgbm as lgb
 import numpy as np
-import scipy.sparse as sp
-from sklearn.neural_network import MLPClassifier
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-
-type MatrixLike = np.ndarray | sp.spmatrix
-type LGBMOutput = MatrixLike | list[sp.spmatrix]
-
-
-class ProbabilisticClassifier[T](Protocol):
-    def predict(self, X: Any, *args: Any, **kwargs: Any) -> T: ...
-    def predict_proba(self, X: Any, *args: Any, **kwargs: Any) -> T: ...
-
-
-class TrainableClassifier[T](ProbabilisticClassifier[T], Protocol):
-    def fit(self, X: Any, y: Any, *args: Any, **kwargs: Any) -> Any: ...
+import pyarrow as pa
 
 
 class ModelType(StrEnum):
     LIGHTGBM = "lightgbm"
     MLP = "mlp"
+    PAINN = "painn"
+
+
+class TargetType(StrEnum):
+    BINARY = "binary"
+    CONTINUOUS = "continuous"
 
 
 DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
 
-type ModelBuilder = Callable[[int], TrainableClassifier[Any]]
 
-_MODEL_REGISTRY: dict[ModelType, ModelBuilder] = {}
+@dataclass(frozen=True)
+class TrainData:
+    train_features_paths: list[str]
+    train_labels_paths: list[str]
+    train_preprocessed_paths: list[str]
+    validation_features_path: str | None
+    validation_labels_path: str
+    validation_preprocessed_path: str | None
+    features: list[str]
+    threshold: float
+    random_seed: int
+    target_type: TargetType
+    eval_percents: Sequence[float]
+    scratch_dir: str | None = None
 
 
-def register_model(model_type: ModelType) -> Callable[[ModelBuilder], ModelBuilder]:
-    def decorator(builder: ModelBuilder) -> ModelBuilder:
-        _MODEL_REGISTRY[model_type] = builder
-        return builder
+class SurrogateModel(Protocol):
+    model_type: ModelType
+    target_type: TargetType
+    feature_cols: list[str]
+    requires_conformers: bool
 
-    return decorator
+    def score_eligible(
+        self,
+        featurized_chunk: pa.Table,
+        preprocessed_chunk: pa.Table | None,
+        eligible: np.ndarray,
+    ) -> np.ndarray:
+        """
+        Returns 1D float32 scores for eligible rows where higher = stronger binder.
+        """
+        ...
+
+    def to_bundle(self) -> dict[str, Any]:
+        """Returns a pure-CPU serializable dictionary for persistence."""
+        ...
 
 
-def build_model(model_type: ModelType, random_state: int) -> TrainableClassifier[Any]:
+@dataclass(frozen=True)
+class ModelSpec:
+    model_type: ModelType
+    supported_targets: frozenset[TargetType]
+    default_target: TargetType
+    requires_features: bool
+    requires_conformers: bool
+    train_fn: Callable[[TrainData], tuple[SurrogateModel, dict[str, Any]]]
+    from_bundle_fn: Callable[[TargetType, list[str], dict[str, Any]], SurrogateModel]
+    default_config_fn: Callable[[TargetType], dict[str, Any]]
+
+
+_MODEL_REGISTRY: dict[ModelType, ModelSpec] = {}
+
+
+def register_model(spec: ModelSpec) -> ModelSpec:
+    _MODEL_REGISTRY[spec.model_type] = spec
+    return spec
+
+
+def get_model_spec(model_type: ModelType) -> ModelSpec:
     try:
-        builder = _MODEL_REGISTRY[model_type]
+        return _MODEL_REGISTRY[model_type]
     except KeyError as exc:
         raise ValueError(f"Unsupported model type: {model_type}") from exc
-    return builder(random_state)
 
 
-@register_model(ModelType.LIGHTGBM)
-def _build_lightgbm(random_state: int) -> TrainableClassifier[Any]:
-    return lgb.LGBMClassifier(
-        objective="binary",
-        n_estimators=500,
-        learning_rate=0.05,
-        num_leaves=31,
-        min_child_samples=10,
-        random_state=random_state,
-        deterministic=True,
-        force_row_wise=True,
-    )
+def resolve_target_type(
+    model_type: ModelType, requested: TargetType | None
+) -> TargetType:
+    spec = get_model_spec(model_type)
+    target = spec.default_target if requested is None else requested
+    if target not in spec.supported_targets:
+        supported = ", ".join(sorted(t.value for t in spec.supported_targets))
+        raise ValueError(
+            f"Model '{model_type}' does not support target '{target}' "
+            f"(supported: {supported})."
+        )
+    return target
 
 
-@register_model(ModelType.MLP)
-def _build_mlp(random_state: int) -> TrainableClassifier[Any]:
-    return Pipeline(
-        [
-            ("scaler", StandardScaler()),
-            (
-                "classifier",
-                MLPClassifier(
-                    hidden_layer_sizes=(128, 64),
-                    activation="relu",
-                    learning_rate_init=1e-3,
-                    max_iter=200,
-                    early_stopping=True,
-                    random_state=random_state,
-                ),
-            ),
-        ]
-    )
+def serialize_surrogate(model: SurrogateModel) -> dict[str, Any]:
+    return {
+        "model_type": str(model.model_type),
+        "target_type": str(model.target_type),
+        "feature_cols": list(model.feature_cols),
+        "payload": model.to_bundle(),
+    }
+
+
+def deserialize_surrogate(bundle: dict[str, Any]) -> SurrogateModel:
+    model_type = ModelType(bundle["model_type"])
+    target_type = TargetType(bundle["target_type"])
+    feature_cols = list(bundle.get("feature_cols", []))
+    spec = get_model_spec(model_type)
+    return spec.from_bundle_fn(target_type, feature_cols, bundle["payload"])

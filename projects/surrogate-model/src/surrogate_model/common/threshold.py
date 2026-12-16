@@ -1,6 +1,5 @@
 # projects/surrogate-model/src/surrogate_model/common/threshold.py
 
-
 import polars as pl
 from lynceus_core.manifest.common import Manifest
 
@@ -29,31 +28,27 @@ def _compute_active_threshold(
         )
 
     threshold = negatives.quantile(active_percentile / 100.0)
-
     if threshold is None:
         raise ValueError(f"Could not compute quantile for '{AFFINITY_COLUMN_NAME}'.")
-
-    return threshold
+    return float(threshold)
 
 
 def get_validation_threshold(
-    validation_path: str, active_percentile: float = 0.0
+    validation_path: str, active_percentile: float = 1.0
 ) -> float:
     validation_manifest_path = f"{validation_path}.manifest.json"
-
     validation_manifest = Manifest(filepath=validation_manifest_path)
 
     if validation_manifest.exists():
-        try:
-            validation_manifest.load()
-            if "threshold" in validation_manifest.data:
-                return float(validation_manifest.data["threshold"])
-        except Exception:
-            raise
+        validation_manifest.load()
+        if (
+            "threshold" in validation_manifest.data
+            and validation_manifest.data.get("active_percentile") == active_percentile
+        ):
+            return float(validation_manifest.data["threshold"])
 
     threshold = _compute_active_threshold(validation_path, active_percentile)
-
     validation_manifest.data["threshold"] = threshold
+    validation_manifest.data["active_percentile"] = active_percentile
     validation_manifest.save()
-
     return threshold
