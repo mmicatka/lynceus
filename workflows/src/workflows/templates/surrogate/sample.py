@@ -1,6 +1,9 @@
 # workflows/src/workflows/templates/surrogate/sample.py
 
 
+import os
+import subprocess
+
 from workflows.registry.common.manifest_gate import MANIFEST_PATH
 
 
@@ -10,12 +13,9 @@ def plan_surrogate_sample_template(
     preprocessed_prefix: str,
     persist_file: str,
     source_glob: str = "*.parquet",
-    model_path: str = "",
+    model_path: str | None = None,
     output_file: str = MANIFEST_PATH,
-):
-    import os
-    import subprocess
-
+) -> None:
     cmd = [
         "plan-surrogate-sample",
         "--source-root",
@@ -30,8 +30,8 @@ def plan_surrogate_sample_template(
         os.path.join(base_path, persist_file),
     ]
 
-    if model_path:
-        cmd.extend(["--model-file", model_path])
+    if model_path is not None:
+        cmd.extend(["--model-file", os.path.join(base_path, model_path)])
 
     subprocess.run(cmd, check=True)
 
@@ -43,16 +43,15 @@ def surrogate_sample_template(
     preprocessed_input_prefix: str,
     output_prefix: str,
     seed: int,
-    num_top: int,
-    num_uncertain: int,
     num_random: int,
-    model_path: str,
-    exclude_inputs: list[str],
+    model_path: str | None = None,
+    num_top: int = 0,
+    num_uncertain: int = 0,
+    uncertain_min_quantile: float | None = None,
+    uncertain_max_quantile: float | None = None,
+    exclude_inputs: list[str] | None = None,
 ) -> None:
-    import os
-    import subprocess
-
-    command = [
+    cmd = [
         "surrogate-sample",
         "--source-root",
         base_path,
@@ -67,15 +66,24 @@ def surrogate_sample_template(
         "--seed",
         str(seed),
     ]
-    if model_path:
-        command += [
-            "--model",
-            os.path.join(base_path, model_path),
-            "--num-top",
-            str(num_top),
-            "--num-uncertain",
-            str(num_uncertain),
-        ]
-    for pattern in exclude_inputs:
-        command += ["--exclude-input", os.path.join(base_path, pattern)]
-    subprocess.run(command, check=True)
+
+    if model_path is not None:
+        cmd.extend(
+            [
+                "--model",
+                os.path.join(base_path, model_path),
+                "--num-top",
+                str(num_top),
+                "--num-uncertain",
+                str(num_uncertain),
+            ]
+        )
+        if uncertain_min_quantile is not None:
+            cmd.extend(["--uncertain-min-quantile", str(uncertain_min_quantile)])
+        if uncertain_max_quantile is not None:
+            cmd.extend(["--uncertain-max-quantile", str(uncertain_max_quantile)])
+
+    for pattern in exclude_inputs or ():
+        cmd.extend(["--exclude-input", os.path.join(base_path, pattern)])
+
+    subprocess.run(cmd, check=True)

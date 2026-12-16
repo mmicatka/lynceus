@@ -19,7 +19,6 @@ RUN ln -s /usr/local/cuda-12.6 /usr/local/cuda
 
 ENV CUDA_PATH=/usr/local/cuda
 ENV PATH="/usr/local/cuda/bin:${PATH}"
-ENV LD_LIBRARY_PATH="/usr/local/cuda/lib64:/usr/lib/wsl/lib"
 ENV GPU_INCLUDE_PATH=/usr/local/cuda/include
 ENV GPU_LIBRARY_PATH=/usr/local/cuda/lib64
 
