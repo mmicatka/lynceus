@@ -1,8 +1,9 @@
 # workflows/src/workflows/templates/surrogate/sample.py
 
 
+import json
 import os
-import subprocess
+from typing import Any
 
 from workflows.registry.common.manifest_gate import MANIFEST_PATH
 
@@ -16,6 +17,8 @@ def plan_surrogate_sample_template(
     model_path: str | None = None,
     output_file: str = MANIFEST_PATH,
 ) -> None:
+    import subprocess
+
     cmd = [
         "plan-surrogate-sample",
         "--source-root",
@@ -45,12 +48,16 @@ def surrogate_sample_template(
     seed: int,
     num_random: int,
     model_path: str | None = None,
+    model_type: str | None = None,
     num_top: int = 0,
     num_uncertain: int = 0,
     uncertain_min_quantile: float | None = None,
     uncertain_max_quantile: float | None = None,
     exclude_inputs: list[str] | None = None,
+    hyperparameters: dict[str, Any] | None = None,
 ) -> None:
+    import subprocess
+
     cmd = [
         "surrogate-sample",
         "--source-root",
@@ -67,6 +74,9 @@ def surrogate_sample_template(
         str(seed),
     ]
 
+    if model_type is not None:
+        cmd.extend(["--model-type", model_type])
+
     if model_path is not None:
         cmd.extend(
             [
@@ -82,6 +92,9 @@ def surrogate_sample_template(
             cmd.extend(["--uncertain-min-quantile", str(uncertain_min_quantile)])
         if uncertain_max_quantile is not None:
             cmd.extend(["--uncertain-max-quantile", str(uncertain_max_quantile)])
+
+    if hyperparameters:
+        cmd.extend(["--hyperparameters", json.dumps(hyperparameters)])
 
     for pattern in exclude_inputs or ():
         cmd.extend(["--exclude-input", os.path.join(base_path, pattern)])

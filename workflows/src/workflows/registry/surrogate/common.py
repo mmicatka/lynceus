@@ -2,33 +2,45 @@
 
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from hera.workflows import Task
+
+from workflows.registry.common.manifest_gate import json_arg
 
 TaskFactory = Callable[..., Task]
 
 
 @dataclass(frozen=True)
 class SampleSpec:
+    stage: str
     label: str
     seed: int
     num_random: int
     num_uncertain: int = 0
     num_top: int = 0
     model_path: str | None = None
+    model_type: str | None = None
     exclude_inputs: tuple[str, ...] = ()
+    hyperparameters: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if (self.model_path is None) != (self.num_top == 0):
-            raise ValueError(f"{self.label}: num_top requires model_path")
-        if (self.model_path is None) != (self.num_uncertain == 0):
-            raise ValueError(f"{self.label}: num_uncertain requires model_path")
+        has_model = self.model_path is not None
+        has_scored_sampling = self.num_top > 0 or self.num_uncertain > 0
+        if has_model != has_scored_sampling:
+            raise ValueError(
+                f"{self.stage}/{self.label}: num_top/num_uncertain require model_path"
+            )
+        if has_model and self.model_type is None:
+            raise ValueError(
+                f"{self.stage}/{self.label}: model_type is required when"
+                " model_path is set"
+            )
 
     @property
     def task_suffix(self) -> str:
-        return self.label.replace("_", "-")
+        return f"{self.stage}-{self.label}".replace("_", "-")
 
     @property
     def dag_name(self) -> str:
@@ -38,7 +50,7 @@ class SampleSpec:
         return {} if self.model_path is None else {"model_path": self.model_path}
 
     def shard_arguments(self) -> dict[str, Any]:
-        return {
+        args: dict[str, Any] = {
             "seed": self.seed,
             "num_top": self.num_top,
             "num_uncertain": self.num_uncertain,
@@ -46,6 +58,11 @@ class SampleSpec:
             "model_path": self.model_path or "",
             "exclude_inputs": list(self.exclude_inputs),
         }
+        if self.model_type is not None:
+            args["model_type"] = self.model_type
+        if self.hyperparameters:
+            args["hyperparameters"] = json_arg(self.hyperparameters)
+        return args
 
 
 @dataclass(frozen=True)

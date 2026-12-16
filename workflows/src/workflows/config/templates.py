@@ -45,7 +45,9 @@ class TemplateName(StrEnum):
     RUN_DOCKING = "run_docking"
     PLAN_SURROGATE_SAMPLE = "plan_surrogate_sample"
     SURROGATE_SAMPLE_BY_PREDICTION = "surrogate_sample_by_prediction"
+    SURROGATE_SAMPLE_PAINN = "surrogate_sample_painn"
     SURROGATE_TRAIN = "surrogate_train"
+    SURROGATE_TRAIN_PAINN = "surrogate_train_painn"
     UPDATE_MANIFEST_SURROGATE = "update_manifest_surrogate"
     VERIFY_MANIFEST_SURROGATE = "verify_manifest_surrogate"
 

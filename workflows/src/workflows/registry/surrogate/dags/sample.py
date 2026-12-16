@@ -18,7 +18,7 @@ from workflows.registry.common.manifest_gate import (
     when_unmatched,
 )
 from workflows.registry.surrogate.common import SampleSpec, SampleTemplates
-from workflows.registry.surrogate.layout import SiteLayout
+from workflows.registry.surrogate.layout import SplitLayout
 
 SAMPLE_PARAMETERS = ("ensemble", "site_id")
 
@@ -41,33 +41,36 @@ def _shards_param(plan_task: Task) -> str:
     )
 
 
-def _plan_path(layout: SiteLayout, spec: SampleSpec) -> str:
+def _plan_path(layout: SplitLayout, spec: SampleSpec) -> str:
     return str(Path(layout.manifest_file(spec.label)).with_suffix(PLAN_SUFFIX))
 
 
-def state_path(layout: SiteLayout, spec: SampleSpec) -> str:
+def state_path(layout: SplitLayout, spec: SampleSpec) -> str:
     return str(Path(layout.manifest_file(spec.label)).with_suffix(STATE_SUFFIX))
 
 
-def _model_globs(layout: SiteLayout, spec: SampleSpec) -> list[str]:
+def _model_globs(layout: SplitLayout, spec: SampleSpec) -> list[str]:
     model_path = spec.plan_arguments().get("model_path")
     if not model_path:
         return []
     return [glob.escape(os.path.relpath(model_path, layout.base_path))]
 
 
-def _exclusion_globs(layout: SiteLayout, spec: SampleSpec) -> list[str]:
+def _exclusion_globs(layout: SplitLayout, spec: SampleSpec) -> list[str]:
     return [
         os.path.relpath(pattern, layout.base_path) for pattern in spec.exclude_inputs
     ]
 
 
 def _source_globs(
-    sample_paths: SamplePaths, layout: SiteLayout, spec: SampleSpec
+    featurized_shards: str,
+    preprocessed_shards: str,
+    layout: SplitLayout,
+    spec: SampleSpec,
 ) -> list[str]:
     return [
-        f"{sample_paths.featurized_shards}/{SOURCE_GLOB}",
-        f"{sample_paths.preprocessed_shards}/{SOURCE_GLOB}",
+        f"{featurized_shards}/{SOURCE_GLOB}",
+        f"{preprocessed_shards}/{SOURCE_GLOB}",
         *_model_globs(layout, spec),
         *_exclusion_globs(layout, spec),
     ]
@@ -79,16 +82,17 @@ def _manifest_fields(spec: SampleSpec) -> dict[str, Any]:
 
 def _plan_task(
     templates: SampleTemplates,
-    sample_paths: SamplePaths,
-    layout: SiteLayout,
+    featurized_shards: str,
+    preprocessed_shards: str,
+    layout: SplitLayout,
     spec: SampleSpec,
 ) -> Task:
     return templates.plan(
         name="plan-sources",
         arguments={
             "base_path": layout.base_path,
-            "featurized_prefix": sample_paths.featurized_shards,
-            "preprocessed_prefix": sample_paths.preprocessed_shards,
+            "featurized_prefix": featurized_shards,
+            "preprocessed_prefix": preprocessed_shards,
             "persist_file": _plan_path(layout, spec),
             **spec.plan_arguments(),
         },
@@ -97,8 +101,9 @@ def _plan_task(
 
 def check_task(
     templates: SampleTemplates,
-    sample_paths: SamplePaths,
-    layout: SiteLayout,
+    featurized_shards: str,
+    preprocessed_shards: str,
+    layout: SplitLayout,
     spec: SampleSpec,
     name: str,
     completion_key: str,
@@ -115,7 +120,9 @@ def check_task(
             "base_path": layout.base_path,
             "manifest": state_path(layout, spec),
             "expect": json_arg(expected),
-            "source_globs": _source_globs(sample_paths, layout, spec),
+            "source_globs": _source_globs(
+                featurized_shards, preprocessed_shards, layout, spec
+            ),
             "result_file": MATCHES_PATH,
         },
     )
@@ -123,7 +130,7 @@ def check_task(
 
 def update_manifest_task(
     templates: SampleTemplates,
-    layout: SiteLayout,
+    layout: SplitLayout,
     spec: SampleSpec,
     name: str,
     source: str,
@@ -144,8 +151,10 @@ def update_manifest_task(
 
 def _sample_shards_task(
     templates: SampleTemplates,
-    sample_paths: SamplePaths,
-    layout: SiteLayout,
+    featurized_shards: str,
+    preprocessed_shards: str,
+    output_prefix: str,
+    layout: SplitLayout,
     spec: SampleSpec,
     plan_task: Task,
     when: str,
@@ -157,9 +166,9 @@ def _sample_shards_task(
         arguments={
             "base_path": layout.base_path,
             "source": ITEM_PARAM,
-            "featurized_input_prefix": sample_paths.featurized_shards,
-            "preprocessed_input_prefix": sample_paths.preprocessed_shards,
-            "output_prefix": layout.staging_prefix(spec.label),
+            "featurized_input_prefix": featurized_shards,
+            "preprocessed_input_prefix": preprocessed_shards,
+            "output_prefix": output_prefix,
             **spec.shard_arguments(),
         },
     )
@@ -167,7 +176,7 @@ def _sample_shards_task(
 
 def _merge_samples_task(
     templates: SampleTemplates,
-    layout: SiteLayout,
+    layout: SplitLayout,
     spec: SampleSpec,
     when: str,
 ) -> Task:
@@ -185,39 +194,45 @@ def _merge_samples_task(
 def build_sample_dag(
     templates: SampleTemplates,
     configs: WorkflowConfigs,
-    layout: SiteLayout,
+    layout: SplitLayout,
     spec: SampleSpec,
+    featurized_shards: str | None = None,
+    preprocessed_shards: str | None = None,
+    shard_output_prefix: str | None = None,
+    merge_shards: bool = True,
 ) -> DAG:
-    sample_paths = resolve_sample_paths(configs)
+    default_paths = resolve_sample_paths(configs)
+    in_featurized = featurized_shards or default_paths.featurized_shards
+    in_preprocessed = preprocessed_shards or default_paths.preprocessed_shards
+    out_prefix = shard_output_prefix or layout.staging_prefix(spec.label)
 
     with DAG(
         name=spec.dag_name,
         inputs=[Parameter(name=name) for name in SAMPLE_PARAMETERS],
     ) as dag:
-        plan_task = _plan_task(templates, sample_paths, layout, spec)
+        plan_task = _plan_task(templates, in_featurized, in_preprocessed, layout, spec)
         fields = _manifest_fields(spec)
 
         check_sampled = check_task(
             templates,
-            sample_paths,
+            in_featurized,
+            in_preprocessed,
             layout,
             spec,
             "check-sampled",
             SAMPLED_KEY,
         )
-        check_merged = check_task(
-            templates,
-            sample_paths,
-            layout,
-            spec,
-            "check-merged",
-            MERGED_KEY,
-        )
         sample_gate = when_unmatched(check_sampled)
-        merge_gate = when_unmatched(check_merged)
 
         sample_task = _sample_shards_task(
-            templates, sample_paths, layout, spec, plan_task, sample_gate
+            templates,
+            in_featurized,
+            in_preprocessed,
+            out_prefix,
+            layout,
+            spec,
+            plan_task,
+            sample_gate,
         )
         write_task = update_manifest_task(
             templates,
@@ -228,20 +243,33 @@ def build_sample_dag(
             {**fields, SAMPLED_KEY: True},
             sample_gate,
         )
-        merge_task = _merge_samples_task(templates, layout, spec, merge_gate)
-        mark_task = update_manifest_task(
-            templates,
-            layout,
-            spec,
-            "mark-merged",
-            state_path(layout, spec),
-            {MERGED_KEY: True},
-            merge_gate,
-        )
 
-        plan_task >> [check_sampled, check_merged]  # type: ignore
-        check_sampled >> sample_task >> write_task >> merge_task  # type: ignore
-        check_merged >> merge_task  # type: ignore
-        merge_task >> mark_task  # type: ignore
+        plan_task >> check_sampled >> sample_task >> write_task  # type: ignore
+
+        if merge_shards:
+            check_merged = check_task(
+                templates,
+                in_featurized,
+                in_preprocessed,
+                layout,
+                spec,
+                "check-merged",
+                MERGED_KEY,
+            )
+            merge_gate = when_unmatched(check_merged)
+            merge_task = _merge_samples_task(templates, layout, spec, merge_gate)
+            mark_task = update_manifest_task(
+                templates,
+                layout,
+                spec,
+                "mark-merged",
+                state_path(layout, spec),
+                {MERGED_KEY: True},
+                merge_gate,
+            )
+
+            plan_task >> check_merged  # type: ignore
+            write_task >> merge_task  # type: ignore
+            check_merged >> merge_task >> mark_task  # type: ignore
 
     return dag

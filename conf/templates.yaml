@@ -183,6 +183,48 @@ templates:
     image: *surrogate_image
     scratch: *scratch_10gb
 
+  surrogate_train_painn:
+    image: *surrogate_image
+    resources:
+      requests:
+        cpu: "12"
+        memory: 12Gi
+      limits:
+        cpu: "12"
+        memory: 12Gi
+      gpu: 1
+    env:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    node_selector:
+      nvidia.com/gpu.present: "true"
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    runtime_class_name: nvidia
+
+  surrogate_sample_painn:
+    image: *surrogate_image
+    resources:
+      requests:
+        cpu: "12"
+        memory: 12Gi
+      limits:
+        cpu: "12"
+        memory: 12Gi
+      gpu: 1
+    env:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    node_selector:
+      nvidia.com/gpu.present: "true"
+    tolerations:
+      - key: nvidia.com/gpu
+        operator: Exists
+        effect: NoSchedule
+    runtime_class_name: nvidia
+
   run_docking:
     image: *docking_image
     resources:

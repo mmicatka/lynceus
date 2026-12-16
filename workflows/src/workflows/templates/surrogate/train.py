@@ -1,7 +1,8 @@
 # workflows/src/workflows/templates/surrogate/train.py
 
 
-import subprocess
+import json
+from typing import Any
 
 
 def surrogate_train_template(
@@ -18,7 +19,10 @@ def surrogate_train_template(
     features: list[str] | None = None,
     eval_percents: list[float] | None = None,
     active_percentile: float | None = None,
+    hyperparameters: dict[str, Any] | None = None,
 ) -> None:
+    import subprocess
+
     cmd = [
         "surrogate-train",
         "--source-root",
@@ -59,5 +63,8 @@ def surrogate_train_template(
     if eval_percents:
         for pct in eval_percents:
             cmd.extend(["--eval-percents", str(pct)])
+
+    if hyperparameters:
+        cmd.extend(["--hyperparameters", json.dumps(hyperparameters)])
 
     subprocess.run(cmd, check=True)

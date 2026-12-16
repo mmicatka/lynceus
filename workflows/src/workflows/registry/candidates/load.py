@@ -295,7 +295,7 @@ def build_load_candidates_dag(
         )
 
         merge_dag = build_merge_shards_dag(templates, configs)
-        merge_task = merge_dag(name="merge-shards", when=merge_gate)
+        merge_task = merge_dag(name="load-candidates-merge-shards", when=merge_gate)
         merged_task = _layout_task(
             verify_layout,
             paths,

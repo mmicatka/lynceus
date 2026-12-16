@@ -2,18 +2,21 @@
 
 
 from collections.abc import Sequence
+from typing import Any, Protocol
 
 import numpy as np
 import numpy.typing as npt
 import polars as pl
 
-from surrogate_model.common.model import ProbabilisticClassifier
-
 DEFAULT_EVAL_PERCENTS: tuple[float, ...] = (0.01, 0.05, 0.10, 0.25)
 DEFAULT_BEDROC_WEIGHT: float = 0.80
 
 
-def predict_active(model: ProbabilisticClassifier, x) -> np.ndarray:
+class ProbabilisticClassifier(Protocol):
+    def predict_proba(self, x: Any) -> npt.ArrayLike: ...
+
+
+def predict_active(model: ProbabilisticClassifier, x: Any) -> np.ndarray:
     p_all_classes = np.asarray(model.predict_proba(x))
     return p_all_classes[:, 1]
 

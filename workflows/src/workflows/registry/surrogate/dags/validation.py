@@ -16,7 +16,7 @@ from workflows.registry.surrogate.dags.sample import (
     state_path,
     update_manifest_task,
 )
-from workflows.registry.surrogate.layout import SITE_PARAMETERS, SiteLayout, ref
+from workflows.registry.surrogate.layout import SITE_PARAMETERS, SplitLayout, ref
 
 VALIDATION_DAG = "validation-dag"
 DOCKED_KEY = "docked"
@@ -30,7 +30,7 @@ def _site_identity() -> dict[str, str]:
 def build_validation_dag(
     templates: SampleTemplates,
     configs: WorkflowConfigs,
-    layout: SiteLayout,
+    layout: SplitLayout,
     spec: SampleSpec,
     sample_dag: DAG,
     dock: TaskFactory,
