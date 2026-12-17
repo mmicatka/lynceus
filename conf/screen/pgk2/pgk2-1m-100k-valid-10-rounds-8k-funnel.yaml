@@ -1,0 +1,63 @@
+---
+name: pgk2-1m-100k-valid-5-rounds-8k-funnel
+
+candidates: 1m
+
+targets:
+  ensembles:
+    - id: "PGK2_Single"
+      members:
+        - pdb_id: 6IIU
+          weight: 1.0
+  min_pocket_score: 10.0
+
+filter:
+  surrogate:
+    validation:
+      size: 100000
+      seed: 1000
+    stage1:
+      model_type: lightgbm
+      target_type: classification
+      active_percentile: 1.0
+      feature_types:
+        - atom_pair
+        - autocorr
+        - descriptors
+        - ecfp
+        - functional_groups
+        - morse
+        - rdf
+        - topological_torsion
+        - usrcat
+        - whim
+        - conformer_3d
+      random_seed: 1000
+      samples_per_round: 4096
+      num_rounds: 5
+      top_fraction: 0.5
+      uncertain_fraction: 0.45
+      hyperparameters:
+        num_leaves: 200
+        n_estimators: 750
+        learning_rate: 0.1
+    survivor_fraction: 0.20
+    stage2:
+      model_type: painn
+      target_type: regression
+      active_percentile: 0.1
+      random_seed: 2000
+      samples_per_round: 4096
+      num_rounds: 5
+      top_fraction: 0.5
+      uncertain_fraction: 0.45
+      hyperparameters:
+        hidden_dim: 128
+        num_layers: 4
+        num_rbf: 20
+        cutoff: 5.0
+        learning_rate: 0.001
+        max_epochs: 40
+        batch_size: 128
+        single_conformer: true
+        clamp_upper: 0.0
