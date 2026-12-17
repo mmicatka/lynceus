@@ -113,11 +113,10 @@ class PaiNNHyperparameters(StrictModel):
     num_layers: PositiveInt = 4
     num_rbf: PositiveInt = 20
     cutoff: PositiveFloat = 5.0
-    learning_rate: PositiveFloat = 1e-3
+    lr: PositiveFloat = 1e-3
     max_epochs: PositiveInt = 40
     batch_size: PositiveInt = 128
     single_conformer: bool = True
-    clamp_upper: float | None = 0.0
 
 
 class BaseStageConfig(StrictModel):

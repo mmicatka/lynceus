@@ -1,7 +1,7 @@
 # projects/surrogate-model/src/surrogate_model/common/model.py
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -37,6 +37,7 @@ class TrainData:
     target_type: TargetType
     eval_percents: Sequence[float]
     scratch_dir: str | None = None
+    hyperparameters: dict[str, Any] = field(default_factory=dict)
 
 
 class SurrogateModel(Protocol):

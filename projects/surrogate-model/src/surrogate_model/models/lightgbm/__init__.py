@@ -24,8 +24,12 @@ def _lightgbm_config(target_type: TargetType) -> dict[str, Any]:
     }
 
 
-def _build_lightgbm(target_type: TargetType, random_state: int) -> Any:
-    cfg = _lightgbm_config(target_type)
+def _build_lightgbm(
+    target_type: TargetType,
+    random_state: int,
+    hyperparameters: dict[str, Any] | None = None,
+) -> Any:
+    cfg = {**_lightgbm_config(target_type), **(hyperparameters or {})}
     cls = lgb.LGBMClassifier if target_type == TargetType.BINARY else lgb.LGBMRegressor
     return cls(
         **cfg,

@@ -134,7 +134,7 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         )
 
     L.seed_everything(data.random_seed, workers=True)
-    cfg = PaiNNConfig()
+    cfg = PaiNNConfig(**data.hyperparameters)
 
     train_ds, _ = load_conformer_dataset(
         preprocessed_paths=data.train_preprocessed_paths,

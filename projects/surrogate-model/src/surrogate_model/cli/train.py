@@ -2,6 +2,7 @@
 
 
 import datetime
+import json
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 import click
 from lynceus_core.cli import PATH_SEPARATOR, split_paths
 from lynceus_core.logging import get_lynceus_logger, wide_log
+from lynceus_core.manifest.common import Manifest
 
 import surrogate_model.models  # noqa: F401
 from surrogate_model.common.cli import (
@@ -86,6 +88,22 @@ def _expected_state(
     if spec.requires_features:
         state["features"] = list(features)
     return state
+
+
+def _parse_hyperparameters(
+    ctx: click.Context,
+    param: click.Parameter,
+    value: str | None,
+) -> dict[str, Any]:
+    if not value:
+        return {}
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError as exc:
+        raise click.BadParameter(f"must be valid JSON: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise click.BadParameter("must be a JSON object")
+    return parsed
 
 
 @click.command()
@@ -172,6 +190,12 @@ def _expected_state(
     default=1.0,
     help="active percentile",
 )
+@click.option(
+    "--hyperparameters",
+    callback=_parse_hyperparameters,
+    default=None,
+    help="JSON object of model-specific hyperparameter overrides.",
+)
 @wide_log(logger)
 def train_model(
     source_root: Path,
@@ -188,6 +212,7 @@ def train_model(
     eval_percents: tuple[float, ...],
     scratch_dir: str | None,
     active_percentile: float,
+    hyperparameters: dict[str, Any],
 ) -> None:
     spec = get_model_spec(model_type)
     try:
@@ -217,7 +242,12 @@ def train_model(
         *([validation_preprocessed_path] if validation_preprocessed_path else []),
         validation_labels_path,
     ]
-    manifest = input_manifest(
+    model_config: dict[str, Any] = {
+        **spec.default_config_fn(resolved_target),
+        **hyperparameters,
+    }
+
+    manifest: Manifest = input_manifest(
         input_files,
         model_path,
         source_root,
@@ -227,7 +257,7 @@ def train_model(
             threshold,
             eval_percents,
             resolved_target,
-            spec.default_config_fn(resolved_target),
+            model_config,
         ),
     )
 
@@ -259,6 +289,7 @@ def train_model(
             target_type=resolved_target,
             eval_percents=eval_percents,
             scratch_dir=scratch_dir,
+            hyperparameters=hyperparameters,
         )
     )
 
