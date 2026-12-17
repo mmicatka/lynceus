@@ -193,7 +193,7 @@ def load_conformer_dataset(
         coords.append(c)
 
     raw_affinity = df[AFFINITY_COLUMN_NAME]
-    if target_type == TargetType.BINARY:
+    if target_type == TargetType.CLASSIFICATION:
         y = torch.tensor(
             compute_labels(raw_affinity, threshold=threshold), dtype=torch.float32
         )

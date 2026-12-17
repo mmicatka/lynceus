@@ -55,7 +55,7 @@ class PaiNNLightningModule(L.LightningModule):
                 readout_layers[-1].bias.data.fill_(float(init_bias))
 
         self.criterion: nn.Module
-        if target_type == TargetType.BINARY:
+        if target_type == TargetType.CLASSIFICATION:
             self.criterion = nn.BCEWithLogitsLoss()
         else:
             self.criterion = TailRankingDockingLoss(
@@ -148,7 +148,7 @@ class PaiNNLightningModule(L.LightningModule):
         preds_np = preds.float().cpu().numpy()
         targets_np = targets.float().cpu().numpy()
 
-        if self.target_type == TargetType.BINARY:
+        if self.target_type == TargetType.CLASSIFICATION:
             y_true = targets_np > 0.5
             y_score = 1.0 / (1.0 + np.exp(-preds_np))
         else:

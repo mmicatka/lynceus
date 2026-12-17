@@ -16,8 +16,8 @@ class ModelType(StrEnum):
 
 
 class TargetType(StrEnum):
-    BINARY = "binary"
-    CONTINUOUS = "continuous"
+    CLASSIFICATION = "classification"
+    REGRESSION = "regression"
 
 
 DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
@@ -83,6 +83,8 @@ def register_model(spec: ModelSpec) -> ModelSpec:
 
 
 def get_model_spec(model_type: ModelType) -> ModelSpec:
+    if not _MODEL_REGISTRY:
+        import surrogate_model.models  # noqa: F401
     try:
         return _MODEL_REGISTRY[model_type]
     except KeyError as exc:
