@@ -70,3 +70,6 @@ select = ["E", "F", "I"]
 
 [tool.yamlfix]
 line_length = 100
+
+[tool.ty.src]
+exclude = ["**/*.ipynb"]

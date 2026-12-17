@@ -139,7 +139,7 @@ def _deserialize_mol(
     mol: Mol | None = None
     if mol_binary:
         try:
-            mol = Mol(mol_binary)  # type: ignore[arg-type]
+            mol = Mol(mol_binary)  # ty: ignore[no-matching-overload]
         except Exception:
             mol = None
     elif fallback_molblock:

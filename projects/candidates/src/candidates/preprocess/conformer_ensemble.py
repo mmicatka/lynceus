@@ -72,7 +72,7 @@ def build_embed_params(
     *,
     use_random_coords: bool = False,
 ) -> AllChem.EmbedParameters:
-    params = AllChem.ETKDGv3()
+    params = AllChem.ETKDGv3()  # ty: ignore[missing-attribute]
     params.randomSeed = config.embed_seed
     params.maxIterations = config.embed_max_iters
     params.pruneRmsThresh = config.pre_prune_rmsd_threshold
@@ -107,15 +107,15 @@ def _run_force_field(
     mol: Mol, use_mmff: bool, max_iters: int
 ) -> list[tuple[int, float]]:
     if use_mmff:
-        return AllChem.MMFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)
-    return AllChem.UFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)
+        return AllChem.MMFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)  # ty: ignore[missing-attribute]
+    return AllChem.UFFOptimizeMoleculeConfs(mol, numThreads=1, maxIters=max_iters)  # ty: ignore[missing-attribute]
 
 
 def _optimize_and_sort(
     mol: Mol,
     config: ConformerConfig,
 ) -> list[tuple[int, float]]:
-    use_mmff = AllChem.MMFFHasAllMoleculeParams(mol)
+    use_mmff = AllChem.MMFFHasAllMoleculeParams(mol)  # ty: ignore[missing-attribute]
 
     # Stage 1: short relaxation to resolve steric clashes and drop high-energy outliers.
     stage1_results = _run_force_field(mol, use_mmff, config.optimize_stage1_iters)
@@ -275,7 +275,7 @@ def generate_ligand_ensemble(
     except Exception:
         return EMPTY_CONFORMER_RESULT
 
-    conf_ids = AllChem.EmbedMultipleConfs(
+    conf_ids = AllChem.EmbedMultipleConfs(  # ty: ignore[missing-attribute]
         mol_with_hs,
         numConfs=raw_confs,
         params=embed_params,
@@ -284,7 +284,7 @@ def generate_ligand_ensemble(
         random_params = fallback_embed_params or build_embed_params(
             config, use_random_coords=True
         )
-        conf_ids = AllChem.EmbedMultipleConfs(
+        conf_ids = AllChem.EmbedMultipleConfs(  # ty: ignore[missing-attribute]
             mol_with_hs,
             numConfs=raw_confs,
             params=random_params,

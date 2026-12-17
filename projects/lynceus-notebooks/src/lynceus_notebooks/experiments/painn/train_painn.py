@@ -49,7 +49,7 @@ class ConformerDataset(Dataset):
     def __len__(self) -> int:
         return len(self.scores)
 
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:  # ty: ignore[lost-keyword-for-regular-parameter]
         return self.atomic_nums[idx], self.coords[idx], self.scores[idx]
 
 

@@ -47,7 +47,9 @@ class FeatureGenerator(ABC):
         valid = np.zeros(len(mols), dtype=bool)
         indices = [index for index, mol in enumerate(mols) if mol is not None]
         if indices:
-            computed = self.compute_batch([mols[index] for index in indices])
+            computed: list[list[float] | None] = self.compute_batch(
+                batch=[mols[index] for index in indices]  # ty: ignore[invalid-argument-type]
+            )
             for index, value in zip(indices, computed):
                 if value is not None:
                     values[index] = value

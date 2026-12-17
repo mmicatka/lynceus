@@ -13,7 +13,7 @@ def mol_binary_to_tensors(
       - If single_conformer=True:  atomic_nums (N,), coords (N, 3)
       - If single_conformer=False: atomic_nums (K, N), coords (K, N, 3)
     """
-    mol = Chem.Mol(mol_bytes)
+    mol = Chem.Mol(mol_bytes)  # ty: ignore[no-matching-overload]
     if remove_hs:
         mol = Chem.RemoveHs(mol)
 

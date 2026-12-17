@@ -28,6 +28,7 @@ def ref(name: str) -> str:
     return f"{{{{inputs.parameters.{name}}}}}"
 
 
+@dataclass(frozen=True)
 class SplitLayout:
     paths: WorkflowPaths
 
@@ -81,8 +82,6 @@ class SplitLayout:
 
 @dataclass(frozen=True)
 class SiteLayout(SplitLayout):
-    paths: WorkflowPaths
-
     @property
     def site_prefix(self) -> str:
         return str(self.paths.surrogate_screen(ref("ensemble"), ref("site_id")))
@@ -109,7 +108,6 @@ class SiteLayout(SplitLayout):
 
 @dataclass(frozen=True)
 class StageLayout(SplitLayout):
-    paths: WorkflowPaths
     site: SiteLayout
     stage: str
     model_filename: str

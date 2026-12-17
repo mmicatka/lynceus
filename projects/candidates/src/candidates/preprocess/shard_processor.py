@@ -42,7 +42,7 @@ def _process_row(idx: int, mol_id: str, smiles: str) -> tuple[int, ConformerResu
         mol_id,
         smiles,
         _WORKER_CONFIG,
-        _WORKER_EMBED_PARAMS,
+        _WORKER_EMBED_PARAMS,  # ty: ignore[invalid-argument-type]
         _WORKER_FALLBACK_PARAMS,
     )
     return idx, result
