@@ -1,9 +1,7 @@
 # workflows/src/workflows/templates/surrogate/sample.py
 
 
-import json
 import os
-from typing import Any
 
 from workflows.registry.common.manifest_gate import MANIFEST_PATH
 
@@ -54,7 +52,6 @@ def surrogate_sample_template(
     uncertain_min_quantile: float | None = None,
     uncertain_max_quantile: float | None = None,
     exclude_inputs: list[str] | None = None,
-    hyperparameters: dict[str, Any] | None = None,
 ) -> None:
     import subprocess
 
@@ -92,9 +89,6 @@ def surrogate_sample_template(
             cmd.extend(["--uncertain-min-quantile", str(uncertain_min_quantile)])
         if uncertain_max_quantile is not None:
             cmd.extend(["--uncertain-max-quantile", str(uncertain_max_quantile)])
-
-    if hyperparameters:
-        cmd.extend(["--hyperparameters", json.dumps(hyperparameters)])
 
     for pattern in exclude_inputs or ():
         cmd.extend(["--exclude-input", os.path.join(base_path, pattern)])
