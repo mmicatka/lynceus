@@ -46,7 +46,6 @@ def surrogate_sample_template(
     seed: int,
     num_random: int,
     model_path: str | None = None,
-    model_type: str | None = None,
     num_top: int = 0,
     num_uncertain: int = 0,
     uncertain_min_quantile: float | None = None,
@@ -70,9 +69,6 @@ def surrogate_sample_template(
         "--seed",
         str(seed),
     ]
-
-    if model_type is not None:
-        cmd.extend(["--model-type", model_type])
 
     if model_path:
         cmd.extend(
