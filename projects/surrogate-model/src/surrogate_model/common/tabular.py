@@ -42,7 +42,7 @@ class TabularSurrogate:
     requires_conformers: bool = False
 
     def predict_scores(self, x: np.ndarray) -> np.ndarray:
-        if self.target_type == TargetType.CLASSIFICATION:
+        if self.target_type == TargetType.BINARY:
             probs = np.asarray(self.estimator.predict_proba(x))
             return probs[:, 1].astype(np.float32)
         preds = np.asarray(self.estimator.predict(x))
@@ -64,9 +64,7 @@ class TabularSurrogate:
 
 def _lightgbm_config(target_type: TargetType) -> dict[str, Any]:
     return {
-        "objective": "classification"
-        if target_type == TargetType.CLASSIFICATION
-        else "huber",
+        "objective": "binary" if target_type == TargetType.BINARY else "huber",
         "n_estimators": 500,
         "learning_rate": 0.05,
         "num_leaves": 31,
@@ -76,11 +74,7 @@ def _lightgbm_config(target_type: TargetType) -> dict[str, Any]:
 
 def _build_lightgbm(target_type: TargetType, random_state: int) -> Any:
     cfg = _lightgbm_config(target_type)
-    cls = (
-        lgb.LGBMClassifier
-        if target_type == TargetType.CLASSIFICATION
-        else lgb.LGBMRegressor
-    )
+    cls = lgb.LGBMClassifier if target_type == TargetType.BINARY else lgb.LGBMRegressor
     return cls(
         **cfg,
         random_state=random_state,
@@ -101,7 +95,7 @@ def _mlp_config(_target_type: TargetType) -> dict[str, Any]:
 
 def _build_mlp(target_type: TargetType, random_state: int) -> Any:
     cfg = _mlp_config(target_type)
-    cls = MLPClassifier if target_type == TargetType.CLASSIFICATION else MLPRegressor
+    cls = MLPClassifier if target_type == TargetType.BINARY else MLPRegressor
     return Pipeline(
         [
             ("scaler", StandardScaler()),
@@ -126,7 +120,7 @@ def _train_tabular(
         target_type=data.target_type,
     )
 
-    if data.target_type == TargetType.CLASSIFICATION:
+    if data.target_type == TargetType.BINARY:
         logger.info("dataset", label_bins=np.bincount(y_initial))
     else:
         logger.info(
@@ -159,13 +153,13 @@ def _train_tabular(
         estimator=estimator,
     )
 
-    y_test_classification = (
+    y_test_binary = (
         y_test
-        if data.target_type == TargetType.CLASSIFICATION
+        if data.target_type == TargetType.BINARY
         else compute_labels(y_test, data.threshold)
     )
     split_metrics = evaluation_metrics(
-        y_test_classification,
+        y_test_binary,
         surrogate.predict_scores(x_test),
         percents=data.eval_percents,
     )
@@ -182,13 +176,13 @@ def _train_tabular(
         threshold=data.threshold,
         target_type=data.target_type,
     )
-    y_val_classification = (
+    y_val_binary = (
         y_val_raw
-        if data.target_type == TargetType.CLASSIFICATION
+        if data.target_type == TargetType.BINARY
         else compute_labels(y_val_raw, data.threshold)
     )
     val_metrics = evaluation_metrics(
-        y_val_classification,
+        y_val_binary,
         surrogate.predict_scores(x_val),
         percents=data.eval_percents,
     )
@@ -221,8 +215,8 @@ def _from_tabular_bundle(
 register_model(
     ModelSpec(
         model_type=ModelType.LIGHTGBM,
-        supported_targets=frozenset({TargetType.CLASSIFICATION, TargetType.REGRESSION}),
-        default_target=TargetType.CLASSIFICATION,
+        supported_targets=frozenset({TargetType.BINARY, TargetType.REGRESSION}),
+        default_target=TargetType.BINARY,
         requires_features=True,
         requires_conformers=False,
         train_fn=lambda data: _train_tabular(ModelType.LIGHTGBM, _build_lightgbm, data),
@@ -236,8 +230,8 @@ register_model(
 register_model(
     ModelSpec(
         model_type=ModelType.MLP,
-        supported_targets=frozenset({TargetType.CLASSIFICATION, TargetType.REGRESSION}),
-        default_target=TargetType.CLASSIFICATION,
+        supported_targets=frozenset({TargetType.BINARY, TargetType.REGRESSION}),
+        default_target=TargetType.BINARY,
         requires_features=True,
         requires_conformers=False,
         train_fn=lambda data: _train_tabular(ModelType.MLP, _build_mlp, data),

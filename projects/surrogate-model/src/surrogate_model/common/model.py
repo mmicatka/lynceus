@@ -16,7 +16,7 @@ class ModelType(StrEnum):
 
 
 class TargetType(StrEnum):
-    CLASSIFICATION = "classification"
+    BINARY = "binary"
     REGRESSION = "regression"
 
 

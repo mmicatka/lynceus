@@ -53,7 +53,7 @@ class PaiNNSurrogate:
     requires_conformers: bool = True
 
     def _raw_to_scores(self, raw: np.ndarray) -> np.ndarray:
-        if self.target_type == TargetType.CLASSIFICATION:
+        if self.target_type == TargetType.BINARY:
             return (1.0 / (1.0 + np.exp(-raw))).astype(np.float32)
         return (-raw).astype(np.float32)
 
@@ -120,7 +120,7 @@ def _from_painn_bundle(
 
 def _compute_init_bias(train_ds: ConformerDataset, target_type: TargetType) -> float:
     targets = train_ds.targets
-    if target_type == TargetType.CLASSIFICATION:
+    if target_type == TargetType.BINARY:
         pos_rate = float(targets.mean().item())
         pos_rate = min(max(pos_rate, 1e-5), 1.0 - 1e-5)
         return math.log(pos_rate / (1.0 - pos_rate))
@@ -221,9 +221,9 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         model=trained_model,
     )
 
-    y_val_classification = compute_labels(val_raw_affinity, threshold=data.threshold)
+    y_val_binary = compute_labels(val_raw_affinity, threshold=data.threshold)
     val_metrics = evaluation_metrics(
-        y_val_classification,
+        y_val_binary,
         surrogate.predict_dataset(val_ds),
         percents=data.eval_percents,
     )
@@ -242,7 +242,7 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
 register_model(
     ModelSpec(
         model_type=ModelType.PAINN,
-        supported_targets=frozenset({TargetType.CLASSIFICATION, TargetType.REGRESSION}),
+        supported_targets=frozenset({TargetType.BINARY, TargetType.REGRESSION}),
         default_target=TargetType.REGRESSION,
         requires_features=False,
         requires_conformers=True,

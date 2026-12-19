@@ -4000,14 +4000,17 @@ dependencies = [
     { name = "click" },
     { name = "joblib" },
     { name = "lightgbm" },
+    { name = "lightning" },
     { name = "lynceus-core" },
     { name = "numpy" },
     { name = "polars" },
     { name = "pyarrow" },
     { name = "pydantic" },
+    { name = "rdkit" },
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "structlog" },
+    { name = "torch" },
 ]
 
 [package.metadata]
@@ -4015,14 +4018,17 @@ requires-dist = [
     { name = "click", specifier = ">=8.5.0" },
     { name = "joblib", specifier = ">=1.6.0" },
     { name = "lightgbm", specifier = ">=4.7.0" },
+    { name = "lightning", specifier = ">=2.6.6" },
     { name = "lynceus-core", editable = "libs/lynceus-core" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "polars", specifier = ">=2.0.0" },
     { name = "pyarrow", specifier = ">=26.0.0" },
     { name = "pydantic", specifier = ">=2.14.1" },
+    { name = "rdkit", specifier = ">=2026.3.5" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy", specifier = ">=1.18.1" },
     { name = "structlog", specifier = ">=26.1.0" },
+    { name = "torch", specifier = ">=2.15.0" },
 ]
 
 [[package]]

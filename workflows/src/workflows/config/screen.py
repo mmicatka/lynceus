@@ -57,7 +57,7 @@ class SurrogateModelType(StrEnum):
 
 
 class SurrogateTargetType(StrEnum):
-    CLASSIFICATION = "classification"
+    BINARY = "binary"
     REGRESSION = "regression"
 
 
@@ -143,7 +143,7 @@ class BaseStageConfig(StrictModel):
 
 class LightGBMStageConfig(BaseStageConfig):
     model_type: Literal[SurrogateModelType.LIGHTGBM] = SurrogateModelType.LIGHTGBM
-    target_type: SurrogateTargetType = SurrogateTargetType.CLASSIFICATION
+    target_type: SurrogateTargetType = SurrogateTargetType.BINARY
     feature_types: FeatureTypes = Field(min_length=1)
     hyperparameters: LightGBMHyperparameters = Field(
         default_factory=LightGBMHyperparameters

@@ -18,7 +18,7 @@ filter:
       seed: 1000
     stage1:
       model_type: lightgbm
-      target_type: classification
+      target_type: binary
       active_percentile: 1.0
       feature_types:
         - atom_pair

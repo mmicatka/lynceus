@@ -96,13 +96,13 @@ def prepare_dataset(
     labels_paths: list[str],
     features: list[str],
     threshold: float,
-    target_type: TargetType = TargetType.CLASSIFICATION,
+    target_type: TargetType = TargetType.BINARY,
     dtype: DTypeLike = np.float32,
 ) -> tuple[np.ndarray, np.ndarray]:
     df_cleaned = load_and_clean_data(feature_paths, labels_paths, features)
 
     raw_affinity = df_cleaned[AFFINITY_COLUMN_NAME]
-    if target_type == TargetType.CLASSIFICATION:
+    if target_type == TargetType.BINARY:
         y = compute_labels(raw_affinity, threshold=threshold)
     else:
         y = raw_affinity.to_numpy().astype(np.float32, copy=False)
