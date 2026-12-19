@@ -1,5 +1,6 @@
 # projects/surrogate-model/src/surrogate_model/common/model.py
 
+
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum

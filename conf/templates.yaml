@@ -7,8 +7,10 @@ x-defs:
       reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-gpu
     targets: &targets_image
       reference: registry.nebula.lan:5000/lynceus/targets:0.1.0
-    surrogate: &surrogate_image
-      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0
+    surrogate_cpu: &surrogate_image_cpu
+      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-cpu
+    surrogate_gpu: &surrogate_image_gpu
+      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-gpu
     docking: &docking_image
       reference: registry.nebula.lan:5000/lynceus/lynceus-dock:0.1.0
   resources:
@@ -163,28 +165,28 @@ templates:
   ##### Surrogate #####
   plan_surrogate_sample:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_image_cpu
 
   verify_manifest_surrogate:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_image_cpu
 
   update_manifest_surrogate:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_image_cpu
 
   surrogate_sample_by_prediction:
     resources: *low_cpu_high_ram
-    image: *surrogate_image
+    image: *surrogate_image_cpu
     scratch: *scratch_10gb
 
   surrogate_train:
     resources: *high_cpu_high_ram
-    image: *surrogate_image
+    image: *surrogate_image_cpu
     scratch: *scratch_10gb
 
   surrogate_train_painn:
-    image: *surrogate_image
+    image: *surrogate_image_gpu
     resources:
       requests:
         cpu: "12"
@@ -205,7 +207,7 @@ templates:
     runtime_class_name: nvidia
 
   surrogate_sample_painn:
-    image: *surrogate_image
+    image: *surrogate_image_cpu
     resources:
       requests:
         cpu: "12"

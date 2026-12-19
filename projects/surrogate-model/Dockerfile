@@ -4,6 +4,7 @@ ARG BASE_TARGET=cpu
 
 FROM python:3.14-slim-trixie AS cpu
 ENV DEBIAN_FRONTEND=noninteractive
+ENV INSTALL_TARGET=".[cpu]"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     procps \
@@ -14,6 +15,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=ghcr.io/astral-sh/uv:0.11.28-python3.14-trixie /usr/local/bin/uv /usr/local/bin/uvx /usr/local/bin/
 
 FROM cpu AS gpu
+ENV INSTALL_TARGET=".[gpu]"
 
 COPY --from=nvidia/cuda:12.6.3-cudnn-devel-ubuntu24.04 /usr/local/cuda-12.6 /usr/local/cuda-12.6
 RUN ln -s /usr/local/cuda-12.6 /usr/local/cuda
@@ -33,6 +35,6 @@ COPY libs/lynceus-core ./libs/lynceus-core
 COPY projects/surrogate-model ./projects/surrogate-model
 WORKDIR /app/projects/surrogate-model
 
-RUN uv pip install --system .
+RUN uv pip install --system "${INSTALL_TARGET}"
 
 ENTRYPOINT []
