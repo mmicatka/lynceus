@@ -5,11 +5,12 @@ IMAGE_PREFIX := $(REGISTRY)/lynceus
 
 TEMPLATES_CONFIG ?= conf/templates.yaml
 CANDIDATES_CONFIG ?= conf/candidates.yaml
+SCREEN_CONFIG ?= conf/screen/pgk2/pgk2-1m-100k-valid-5-rounds-8k-funnel.yaml
 
 NAMESPACE ?= workflows
 VERSION ?= 0.1.0
 
-WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow featurize-candidates-workflow targets-workflow surrogate-workflow
+WORKFLOWS ?= load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow featurize-candidates-workflow targets-workflow surrogate-stage1-workflow
 OUT_DIR ?= workflows/manifests
 
 PRIORITY ?=
