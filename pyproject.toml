@@ -21,6 +21,13 @@ dependencies = [
     "utils",
 ]
 
+[project.optional-dependencies]
+cpu = ["torch>=2.15.0"]
+gpu = ["torch>=2.15.0"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
+
 [tool.uv.workspace]
 members = [
     # libs
@@ -50,6 +57,20 @@ workflows = { workspace = true }
 notebooks = { workspace = true }
 lynceus-notebooks = { workspace = true }
 utils = { workspace = true }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu132", extra = "gpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
 
 [dependency-groups]
 dev = [
