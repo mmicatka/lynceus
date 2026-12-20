@@ -100,7 +100,8 @@ class PaiNNDockingSurrogate(nn.Module):
     SE(3)-invariant docking score predictor with optional K-conformer soft-min pooling.
     Input shapes:
       - Single-conformer: atomic_nums (B, N), coords (B, N, 3), atom_mask (B, N)
-      - Multi-conformer:  atomic_nums (B, K, N), coords (B, K, N, 3), atom_mask (B, K, N)
+      - Multi-conformer:  atomic_nums (B, K, N), coords (B, K, N, 3),
+        atom_mask (B, K, N)
     """
 
     def __init__(
@@ -225,7 +226,7 @@ class TailRankingDockingLoss(nn.Module):
         if not valid_pairs.any():
             return reg_loss
 
-        # We want pred[i] + margin <= pred[j]  =>  violation = pred[i] - pred[j] + margin
+        # pred[i] + margin <= pred[j]  =>  violation = pred[i] - pred[j] + margin
         diff_pred = pred.unsqueeze(1) - pred.unsqueeze(0) + self.margin
         pair_losses = F.relu(diff_pred)[valid_pairs]
         return reg_loss + self.rank_weight * pair_losses.mean()
