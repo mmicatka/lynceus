@@ -44,8 +44,10 @@ class TemplateName(StrEnum):
     RESOLVE_BINDING_SITES = "resolve_binding_sites"
     RUN_DOCKING = "run_docking"
     PLAN_SURROGATE_SAMPLE = "plan_surrogate_sample"
-    SURROGATE_SAMPLE_BY_PREDICTION = "surrogate_sample_by_prediction"
-    SURROGATE_TRAIN = "surrogate_train"
+    SURROGATE_STAGE_1_SAMPLE = "surrogate_stage_1_sample"
+    SURROGATE_STAGE_2_SAMPLE = "surrogate_stage_2_sample"
+    SURROGATE_STAGE_1_TRAIN = "surrogate_stage_1_train"
+    SURROGATE_STAGE_2_TRAIN = "surrogate_stage_2_train"
     UPDATE_MANIFEST_SURROGATE = "update_manifest_surrogate"
     VERIFY_MANIFEST_SURROGATE = "verify_manifest_surrogate"
 

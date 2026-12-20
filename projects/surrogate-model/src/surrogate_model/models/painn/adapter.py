@@ -45,7 +45,7 @@ def mol_binary_to_tensors(
     single_conformer: bool = False,
     remove_hs: bool = True,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    mol = Chem.Mol(mol_bytes)  # type: ignore # noqa:
+    mol = Chem.Mol(mol_bytes)  # pyright: ignore[reportArgumentType, reportCallIssue]
     if remove_hs:
         mol = Chem.RemoveHs(mol)
 

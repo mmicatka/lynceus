@@ -14,10 +14,15 @@ DOCKING_RESULTS_FILENAME = "docking.results.parquet"
 STAGING_DIRNAME = "staging"
 ROUNDS_DIRNAME = "rounds"
 MODELS_DIRNAME = "models"
+SURVIVORS_DIRNAME = "survivors"
+FEATURIZED_SUBDIR = "featurized"
+PREPROCESSED_SUBDIR = "preprocessed"
 VALIDATION_LABEL = "validation"
 SITE_PARAMETERS = ("ensemble", "site_id", "member_id", "center")
-MODEL_FILENAME = "model.joblib"
+LIGHTGBM_MODEL_FILENAME = "model.joblib"
+PAINN_MODEL_FILENAME = "model.ckpt"
 PATH_SEPARATOR = ","
+STATE_SUFFIX = ".state.json"
 
 
 def ref(name: str) -> str:
@@ -25,7 +30,7 @@ def ref(name: str) -> str:
 
 
 @dataclass(frozen=True)
-class SiteLayout:
+class SplitLayout:
     paths: WorkflowPaths
 
     @property
@@ -39,18 +44,8 @@ class SiteLayout:
     def ensemble_path(self) -> str:
         return self._absolute(self.paths.target_structures(ref("ensemble")))
 
-    @property
-    def site_prefix(self) -> str:
-        return str(self.paths.surrogate_screen(ref("ensemble"), ref("site_id")))
-
-    @property
-    def validation_site_prefix(self) -> str:
-        return str(self.paths.validation_slice(ref("ensemble"), ref("site_id")))
-
     def label_prefix(self, label: str) -> str:
-        if label == VALIDATION_LABEL:
-            return self.validation_site_prefix
-        return f"{self.site_prefix}/{ROUNDS_DIRNAME}/{label}"
+        raise NotImplementedError
 
     def label_dir(self, label: str) -> str:
         return self._absolute(self.label_prefix(label))
@@ -76,22 +71,78 @@ class SiteLayout:
     def docking_results_path(self, label: str) -> str:
         return self._absolute(self.docking_results_file(label))
 
+    def dock_state_file(self, label: str) -> str:
+        return f"{self.docking_results_file(label)}{STATE_SUFFIX}"
+
     def labels_path(self, label: str) -> str:
         return self.docking_results_path(label)
-
-    def model_file(self, label: str) -> str:
-        if label == VALIDATION_LABEL:
-            raise ValueError("Validation split does not produce a model")
-        return f"{self.site_prefix}/{MODELS_DIRNAME}/{label}.{MODEL_FILENAME}"
-
-    def model_path(self, label: str) -> str:
-        return self._absolute(self.model_file(label))
 
     def manifest_file(self, label: str) -> str:
         return f"{self.features_file(label)}.{MANIFEST_SUFFIX}"
 
     def manifest_path(self, label: str) -> str:
         return self._absolute(self.manifest_file(label))
+
+
+@dataclass(frozen=True)
+class SiteLayout(SplitLayout):
+    @property
+    def site_prefix(self) -> str:
+        return str(self.paths.surrogate_screen(ref("ensemble"), ref("site_id")))
+
+    @property
+    def validation_site_prefix(self) -> str:
+        return str(self.paths.validation_slice(ref("ensemble"), ref("site_id")))
+
+    def label_prefix(self, label: str) -> str:
+        if label != VALIDATION_LABEL:
+            raise ValueError(
+                f"SiteLayout only serves {VALIDATION_LABEL!r}, got {label!r}"
+            )
+        return self.validation_site_prefix
+
+    def stage(self, name: str, model_filename: str) -> "StageLayout":
+        return StageLayout(
+            paths=self.paths,
+            site=self,
+            stage=name,
+            model_filename=model_filename,
+        )
+
+
+@dataclass(frozen=True)
+class StageLayout(SplitLayout):
+    site: SiteLayout
+    stage: str
+    model_filename: str
+
+    @property
+    def stage_prefix(self) -> str:
+        return f"{self.site.site_prefix}/{self.stage}"
+
+    @property
+    def survivors_prefix(self) -> str:
+        return f"{self.stage_prefix}/{SURVIVORS_DIRNAME}"
+
+    @property
+    def survivors_featurized_prefix(self) -> str:
+        return f"{self.survivors_prefix}/{FEATURIZED_SUBDIR}"
+
+    @property
+    def survivors_preprocessed_prefix(self) -> str:
+        return f"{self.survivors_prefix}/{PREPROCESSED_SUBDIR}"
+
+    def label_prefix(self, label: str) -> str:
+        return f"{self.stage_prefix}/{ROUNDS_DIRNAME}/{label}"
+
+    def model_file(self, label: str) -> str:
+        return f"{self.stage_prefix}/{MODELS_DIRNAME}/{label}.{self.model_filename}"
+
+    def model_state_file(self, label: str) -> str:
+        return f"{self.model_file(label)}{STATE_SUFFIX}"
+
+    def model_path(self, label: str) -> str:
+        return self._absolute(self.model_file(label))
 
     def _each(
         self, path_for_label: Callable[[str], str], labels: Sequence[str]
