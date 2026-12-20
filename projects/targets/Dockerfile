@@ -1,4 +1,4 @@
-# projects/candidates/Dockerfile
+# projects/targets/Dockerfile
 
 FROM python:3.14-slim-trixie
 
