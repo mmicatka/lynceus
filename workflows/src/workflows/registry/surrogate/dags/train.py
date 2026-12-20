@@ -15,6 +15,7 @@ from workflows.registry.common.manifest_gate import (
     when_unmatched,
 )
 from workflows.registry.surrogate.common import SampleSpec, SampleTemplates, TaskFactory
+from workflows.registry.surrogate.dags.sample import state_path
 from workflows.registry.surrogate.layout import (
     SITE_PARAMETERS,
     VALIDATION_LABEL,
@@ -120,7 +121,7 @@ def build_train_dag(
             when=gate,
             arguments={
                 "base_path": layout.base_path,
-                "source": state_file,
+                "source": state_path(layout, spec),
                 "output": state_file,
                 "fields": json_arg({**expected, TRAINED_KEY: True}),
             },

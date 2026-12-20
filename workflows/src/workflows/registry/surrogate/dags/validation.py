@@ -11,7 +11,7 @@ from workflows.registry.common.manifest_gate import (
 )
 from workflows.registry.surrogate.common import SampleSpec, SampleTemplates, TaskFactory
 from workflows.registry.surrogate.dags.common import as_task, docking_arguments
-from workflows.registry.surrogate.dags.sample import SAMPLE_PARAMETERS
+from workflows.registry.surrogate.dags.sample import SAMPLE_PARAMETERS, state_path
 from workflows.registry.surrogate.layout import SITE_PARAMETERS, SplitLayout, ref
 
 VALIDATION_DAG = "validation-dag"
@@ -66,12 +66,11 @@ def build_validation_dag(
             when=gate,
             arguments={
                 "base_path": layout.base_path,
-                "source": dock_state,
+                "source": state_path(layout, spec),
                 "output": dock_state,
                 "fields": json_arg({**identity, DOCKED_KEY: True}),
             },
         )
-
         sample_task >> check_docked >> dock_task >> mark_docked  # type: ignore
 
     return dag
