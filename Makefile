@@ -36,8 +36,17 @@ build-targets:
 build-lynceus-dock:
 	docker buildx build --platform linux/amd64 --push -f projects/lynceus-dock/Dockerfile -t $(IMAGE_PREFIX)/lynceus-dock:$(VERSION) .
 
-build-surrogate-model:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/surrogate-model/Dockerfile -t $(IMAGE_PREFIX)/surrogate-model:$(VERSION) .
+build-surrogate-model-cpu:
+	docker buildx build --platform linux/amd64,linux/arm64 --push \
+		--build-arg BASE_TARGET=cpu \
+		-f projects/surrogate-model/Dockerfile \
+		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-cpu .
+
+build-surrogate-model-gpu:
+	docker buildx build --platform linux/amd64 --push \
+		--build-arg BASE_TARGET=gpu \
+		-f projects/surrogate-model/Dockerfile \
+		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-gpu .
 
 setup-argo:
 	$(MAKE) -C infra/argo all WORKFLOW_NAMESPACE=$(NAMESPACE)
