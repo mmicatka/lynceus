@@ -1,3 +1,7 @@
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
 [project]
 name = "candidates"
 version = "0.1.0"
@@ -25,10 +29,6 @@ verify-shard-layout = "candidates:verify_shard_layout"
 sample-candidate-shard = "candidates:sample_candidate_shard"
 preprocess-candidate-shard = "candidates:preprocess_candidate_shard"
 featurize-candidate-shard = "candidates:featurize_candidate_shard"
-
-[build-system]
-requires = ["uv_build>=0.12.23,<0.13.0"]
-build-backend = "uv_build"
 
 [tool.uv.sources]
 dimorphite-dl = { git = "https://github.com/mmicatka/dimorphite_dl.git" }

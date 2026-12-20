@@ -1,3 +1,7 @@
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
+
 [project]
 name = "lynceus-core"
 version = "0.1.0"
@@ -19,10 +23,6 @@ update-manifest = "lynceus_core:update_manifest"
 merge-shards = "lynceus_core:merge_shards"
 plan-manifest = "lynceus_core:plan_manifest"
 generate-plan = "lynceus_core:generate_plan"
-
-[build-system]
-requires = ["uv_build>=0.12.23,<0.13.0"]
-build-backend = "uv_build"
 
 [dependency-groups]
 dev = ["pytest>=9.1.1"]
