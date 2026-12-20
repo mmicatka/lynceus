@@ -21,12 +21,12 @@ dependencies = [
     "scikit-learn>=1.9.1",
     "scipy>=1.18.1",
     "structlog>=26.1.0",
-    "torch>=2.14.1",
+    "torch>=2.15.0",
 ]
 
 [project.optional-dependencies]
-cpu = ["torch>=2.14.1"]
-gpu = ["torch>=2.14.1"]
+cpu = ["torch>=2.15.0"]
+gpu = ["torch>=2.15.0"]
 
 [project.scripts]
 plan-surrogate-sample = "surrogate_model:plan_surrogate_sample"
