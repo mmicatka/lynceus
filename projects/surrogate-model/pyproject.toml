@@ -11,24 +11,44 @@ dependencies = [
     "click>=8.5.0",
     "joblib>=1.6.0",
     "lightgbm>=4.7.0",
+    "lightning>=2.6.6",
     "lynceus-core",
     "numpy>=2.5.4",
     "polars>=2.0.0",
     "pyarrow>=26.0.0",
     "pydantic>=2.14.1",
+    "rdkit>=2026.3.5",
     "scikit-learn>=1.9.1",
     "scipy>=1.18.1",
     "structlog>=26.1.0",
+    "torch>=2.14.1",
 ]
+
+[project.optional-dependencies]
+cpu = ["torch>=2.14.1"]
+gpu = ["torch>=2.14.1"]
 
 [project.scripts]
 plan-surrogate-sample = "surrogate_model:plan_surrogate_sample"
 surrogate-sample = "surrogate_model:sample_candidates"
 surrogate-train = "surrogate_model:train_model"
 
-[build-system]
-requires = ["uv_build>=0.12.23,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "gpu" }]]
 
 [tool.uv.sources]
 lynceus-core = { workspace = true }
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "gpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

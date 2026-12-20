@@ -5,7 +5,6 @@ import glob
 import os
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any
 
 import joblib
 import numpy as np
@@ -14,7 +13,11 @@ import pyarrow.parquet as pq
 from lynceus_core.io.staged_io import staged_output
 from lynceus_core.logging import get_lynceus_logger
 
-from surrogate_model.common.model import ProbabilisticClassifier
+from surrogate_model.common.model import (
+    SurrogateModel,
+    deserialize_surrogate,
+    serialize_surrogate,
+)
 
 PARQUET_PATTERN = "*.parquet"
 CONFORMERS_COLUMN = "mol_binary"
@@ -25,15 +28,15 @@ STAGED_MODEL_TRANSFERS = 1
 logger = get_lynceus_logger()
 
 
-def save_model(model: ProbabilisticClassifier[Any], path: Path) -> None:
+def save_model(model: SurrogateModel, path: Path) -> None:
     logger.info("Saving model", path=str(path))
     with open(path, "wb") as f:
-        joblib.dump(model, f)
+        joblib.dump(serialize_surrogate(model), f)
     logger.info("Model saved successfully", path=str(path))
 
 
 def save_model_staged(
-    model: ProbabilisticClassifier[Any],
+    model: SurrogateModel,
     model_path: str | Path,
     scratch_dir: str | None,
 ) -> None:
@@ -44,6 +47,13 @@ def save_model_staged(
         scratch_dir=scratch_dir,
     ) as local_output:
         save_model(model, local_output / target.name)
+
+
+def load_surrogate(model_path: str | Path | None) -> SurrogateModel | None:
+    if model_path is None:
+        return None
+    bundle = joblib.load(model_path)
+    return deserialize_surrogate(bundle)
 
 
 def resolve_parquet_files(pattern: str) -> list[str]:

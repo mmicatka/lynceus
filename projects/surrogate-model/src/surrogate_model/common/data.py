@@ -4,32 +4,36 @@
 import numpy as np
 import polars as pl
 from numpy.typing import DTypeLike
+from polars.lazyframe.frame import LazyFrame
+
+from surrogate_model.common.model import TargetType
 
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
 
 
-# In surrogate_model/common/data.py
 def load_and_clean_data(
     feature_paths: list[str],
     labels_paths: list[str],
     features: list[str],
     require_valid: bool = True,
 ) -> pl.DataFrame:
-    lf_features = pl.scan_parquet(feature_paths)
+    lf_features: LazyFrame = pl.scan_parquet(source=feature_paths)
     if require_valid:
-        lf_features = lf_features.filter(pl.all_horizontal(pl.col("^.*_valid$")))
+        lf_features: LazyFrame = lf_features.filter(
+            pl.all_horizontal(pl.col(name="^.*_valid$"))
+        )
 
-    lf_features = lf_features.select(["id", *features]).unique(
+    lf_features: LazyFrame = lf_features.select(["id", *features]).unique(
         subset=["id"], keep="first"
     )
 
-    lf_labels = (
-        pl.scan_parquet(labels_paths)
+    lf_labels: LazyFrame = (
+        pl.scan_parquet(source=labels_paths)
         .select("id", pl.col(AFFINITY_COLUMN_NAME).clip(upper_bound=0.0))
         .unique(subset=["id"], keep="first")
     )
 
-    return lf_features.join(lf_labels, on="id", how="inner").collect()
+    return lf_features.join(other=lf_labels, on="id", how="inner").collect()
 
 
 def _col_width(series: pl.Series) -> int:
@@ -61,12 +65,12 @@ def flatten_features(
     dtype: DTypeLike = np.float32,
 ) -> np.ndarray:
     if not feature_cols:
-        return np.empty((len(df), 0), dtype=dtype)
+        return np.empty(shape=(len(df), 0), dtype=dtype)
 
-    n_rows = len(df)
-    col_widths = [_col_width(df[col]) for col in feature_cols]
+    n_rows: int = len(df)
+    col_widths: list[int] = [_col_width(series=df[col]) for col in feature_cols]
 
-    x = np.empty((n_rows, sum(col_widths)), dtype=dtype)
+    x = np.empty(shape=(n_rows, sum(col_widths)), dtype=dtype)
     offset = 0
     for col, width in zip(feature_cols, col_widths):
         if width > 0:
@@ -92,12 +96,17 @@ def prepare_dataset(
     labels_paths: list[str],
     features: list[str],
     threshold: float,
+    target_type: TargetType = TargetType.BINARY,
     dtype: DTypeLike = np.float32,
 ) -> tuple[np.ndarray, np.ndarray]:
     df_cleaned = load_and_clean_data(feature_paths, labels_paths, features)
 
-    y_label = compute_labels(df_cleaned[AFFINITY_COLUMN_NAME], threshold=threshold)
+    raw_affinity = df_cleaned[AFFINITY_COLUMN_NAME]
+    if target_type == TargetType.BINARY:
+        y = compute_labels(raw_affinity, threshold=threshold)
+    else:
+        y = raw_affinity.to_numpy().astype(np.float32, copy=False)
+
     x = flatten_features(df_cleaned, features, dtype=dtype)
     del df_cleaned
-
-    return x, y_label
+    return x, y
