@@ -2,6 +2,7 @@
 
 
 from hera.workflows import Workflow
+from hera.workflows.models import TTLStrategy
 
 from workflows.config.templates import TemplatesConfig
 from workflows.templates import TemplateFactory
@@ -36,6 +37,7 @@ def new_workflow(
     *,
     priority: int | None = None,
     pod_priority_class_name: str | None = None,
+    ttl_strategy: TTLStrategy | None = None,
 ) -> Workflow:
     return Workflow(
         generate_name=f"{name_prefix}-{suffix}-",
@@ -43,4 +45,5 @@ def new_workflow(
         service_account_name=SERVICE_ACCOUNT_NAME,
         priority=priority,
         pod_priority_class_name=pod_priority_class_name,
+        ttl_strategy=ttl_strategy,
     )
