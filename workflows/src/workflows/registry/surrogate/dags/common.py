@@ -4,7 +4,7 @@
 from hera.workflows import Step, Task
 
 from workflows.registry.surrogate.common import SampleSpec
-from workflows.registry.surrogate.layout import SiteLayout, ref
+from workflows.registry.surrogate.layout import SplitLayout, ref
 
 
 def as_task(created: Step | Task | None, name: str) -> Task:
@@ -13,7 +13,7 @@ def as_task(created: Step | Task | None, name: str) -> Task:
     return created
 
 
-def docking_arguments(spec: SampleSpec, layout: SiteLayout) -> dict:
+def docking_arguments(spec: SampleSpec, layout: SplitLayout) -> dict:
     return {
         "base_path": layout.base_path,
         "ensemble": layout.ensemble_path,

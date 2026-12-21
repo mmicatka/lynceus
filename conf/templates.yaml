@@ -7,10 +7,13 @@ x-defs:
       reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-gpu
     targets: &targets_image
       reference: registry.nebula.lan:5000/lynceus/targets:0.1.0
-    surrogate: &surrogate_image
-      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0
+    surrogate_cpu: &surrogate_cpu_image
+      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-cpu
+    surrogate_gpu: &surrogate_gpu_image
+      reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-gpu
     docking: &docking_image
       reference: registry.nebula.lan:5000/lynceus/lynceus-dock:0.1.0
+
   resources:
     low_cpu: &low_cpu
       requests: &low_cpu_res
@@ -43,6 +46,20 @@ x-defs:
         memory: 28Gi
       limits: *high_cpu_high_ram_res
 
+    gpu_12c_12g_1gpu: &gpu_12c_12g_1gpu
+      requests: &gpu_12c_12g_1gpu_res
+        cpu: "12"
+        memory: 12Gi
+      limits: *gpu_12c_12g_1gpu_res
+      gpu: 1
+
+    gpu_4c_8g_1gpu: &gpu_4c_8g_1gpu
+      requests: &gpu_4c_8g_1gpu_res
+        cpu: "4"
+        memory: 8Gi
+      limits: *gpu_4c_8g_1gpu_res
+      gpu: 1
+
     scratch_50gb: &scratch_50gb
       mount_path: /scratch
       size_limit: 50Gi
@@ -50,6 +67,19 @@ x-defs:
     scratch_10gb: &scratch_10gb
       mount_path: /scratch
       size_limit: 10Gi
+
+  gpu:
+    runtime: &gpu_runtime
+      env:
+        NVIDIA_VISIBLE_DEVICES: all
+        NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      node_selector:
+        nvidia.com/gpu.present: "true"
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+      runtime_class_name: nvidia
 
 volume:
   name: lynceus
@@ -120,24 +150,8 @@ templates:
   featurize_candidate_shard:
     image: *candidates_gpu_image
     scratch: *scratch_50gb
-    resources:
-      requests:
-        cpu: "12"
-        memory: 12Gi
-      limits:
-        cpu: "12"
-        memory: 12Gi
-      gpu: 1
-    env:
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
-    node_selector:
-      nvidia.com/gpu.present: "true"
-    tolerations:
-      - key: nvidia.com/gpu
-        operator: Exists
-        effect: NoSchedule
-    runtime_class_name: nvidia
+    resources: *gpu_12c_12g_1gpu
+    <<: *gpu_runtime
 
   ##### Targets #####
   download_pdbs:
@@ -163,44 +177,40 @@ templates:
   ##### Surrogate #####
   plan_surrogate_sample:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_cpu_image
 
   verify_manifest_surrogate:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_cpu_image
 
   update_manifest_surrogate:
     resources: *low_cpu
-    image: *surrogate_image
+    image: *surrogate_cpu_image
 
-  surrogate_sample_by_prediction:
+  surrogate_stage_1_sample:
     resources: *low_cpu_high_ram
-    image: *surrogate_image
+    image: *surrogate_cpu_image
     scratch: *scratch_10gb
 
-  surrogate_train:
+  surrogate_stage_1_train:
     resources: *high_cpu_high_ram
-    image: *surrogate_image
+    image: *surrogate_cpu_image
+    scratch: *scratch_10gb
+
+  surrogate_stage_2_sample:
+    image: *surrogate_gpu_image
+    resources: *gpu_4c_8g_1gpu
+    <<: *gpu_runtime
+    scratch: *scratch_10gb
+
+  surrogate_stage_2_train:
+    image: *surrogate_gpu_image
+    resources: *gpu_4c_8g_1gpu
+    <<: *gpu_runtime
     scratch: *scratch_10gb
 
   run_docking:
     image: *docking_image
-    resources:
-      requests:
-        cpu: "4"
-        memory: 8Gi
-      limits:
-        cpu: "4"
-        memory: 8Gi
-      gpu: 1
-    env:
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
-    node_selector:
-      nvidia.com/gpu.present: "true"
-    tolerations:
-      - key: nvidia.com/gpu
-        operator: Exists
-        effect: NoSchedule
-    runtime_class_name: nvidia
+    resources: *gpu_4c_8g_1gpu
+    <<: *gpu_runtime
     scratch: *scratch_10gb
