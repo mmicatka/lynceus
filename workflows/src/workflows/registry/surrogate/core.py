@@ -10,10 +10,12 @@ from workflows.registry.common.core import (
     get_template_factory,
     new_workflow,
 )
+from workflows.registry.surrogate.layout import SiteLayout
 from workflows.registry.surrogate.stage import (
     StagePlan,
-    build_stage1_plan,
+    build_stage_plan,
     build_surrogate_stage_site_dag,
+    model_filename_for,
 )
 from workflows.templates import resolve_binding_sites_template
 
@@ -53,4 +55,20 @@ def _build_stage_workflow(configs: WorkflowConfigs, plan: StagePlan) -> Workflow
 
 
 def build_surrogate_stage1_workflow(configs: WorkflowConfigs) -> Workflow:
-    return _build_stage_workflow(configs, build_stage1_plan(configs))
+    surrogate = configs.screen.filter.surrogate
+    plan = build_stage_plan(configs, "stage1", surrogate.stage1, emit_survivors=True)
+    return _build_stage_workflow(configs, plan)
+
+
+def build_surrogate_stage2_workflow(configs: WorkflowConfigs) -> Workflow:
+    surrogate = configs.screen.filter.surrogate
+    site_layout = SiteLayout(paths=configs.paths)
+    stage1_layout = site_layout.stage("stage1", model_filename_for(surrogate.stage1))
+    plan = build_stage_plan(
+        configs,
+        "stage2",
+        surrogate.stage2,
+        featurized_shards=stage1_layout.survivors_featurized_prefix,
+        preprocessed_shards=stage1_layout.survivors_preprocessed_prefix,
+    )
+    return _build_stage_workflow(configs, plan)

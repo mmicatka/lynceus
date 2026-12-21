@@ -20,3 +20,8 @@ def json_arg(value: dict[str, Any]) -> str:
 def when_unmatched(check_task: Task) -> str:
     result = f"tasks.{check_task.name}.outputs.parameters.{MATCHES_OUTPUT}"
     return f"{{{{{result}}}}} == false"
+
+
+def when_matched(check_task: Task) -> str:
+    result = f"tasks.{check_task.name}.outputs.parameters.{MATCHES_OUTPUT}"
+    return f"{{{{{result}}}}} == true"

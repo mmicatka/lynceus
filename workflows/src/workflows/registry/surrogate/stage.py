@@ -67,7 +67,6 @@ class StagePlan:
     layout: StageLayout
     featurized_shards: str | None = None
     preprocessed_shards: str | None = None
-    extra_exclusions: tuple[str, ...] = ()
     survivor_spec: SampleSpec | None = None
 
 
@@ -301,15 +300,26 @@ def _wire_stage_rounds(
     return previous_task
 
 
-def build_stage1_plan(configs: WorkflowConfigs) -> StagePlan:
-    surrogate = configs.screen.filter.surrogate
+def build_stage_plan(
+    configs: WorkflowConfigs,
+    stage_name: str,
+    stage_config: StageConfig,
+    *,
+    featurized_shards: str | None = None,
+    preprocessed_shards: str | None = None,
+    emit_survivors: bool = False,
+) -> StagePlan:
     site_layout = SiteLayout(paths=configs.paths)
-    stage1_layout = site_layout.stage("stage1", model_filename_for(surrogate.stage1))
+    layout = site_layout.stage(stage_name, model_filename_for(stage_config))
+    survivor_spec = _survivor_gate_spec(configs, layout) if emit_survivors else None
+
     return StagePlan(
-        stage_name="stage1",
-        stage_config=surrogate.stage1,
-        layout=stage1_layout,
-        survivor_spec=_survivor_gate_spec(configs, stage1_layout),
+        stage_name=stage_name,
+        stage_config=stage_config,
+        layout=layout,
+        featurized_shards=featurized_shards,
+        preprocessed_shards=preprocessed_shards,
+        survivor_spec=survivor_spec,
     )
 
 
@@ -341,7 +351,6 @@ def build_surrogate_stage_site_dag(
         plan.stage_config,
         configs.candidates,
         plan.layout,
-        extra_exclusions=plan.extra_exclusions,
     )
     labels = round_labels(plan.stage_config)
     sample_dags = {
