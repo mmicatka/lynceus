@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Self
 
 from hera.workflows import RetryPolicy, RetryStrategy
-from hera.workflows.models import Backoff
 from pydantic import Field, model_validator
 
 from workflows.config.common import StrictModel, load_config
@@ -22,7 +21,6 @@ from workflows.config.k8s import (
 RETRY_STRATEGY = RetryStrategy(
     limit=4,
     retry_policy=RetryPolicy.always,
-    backoff=Backoff(duration="15s", max_duration="5m"),
 )
 
 

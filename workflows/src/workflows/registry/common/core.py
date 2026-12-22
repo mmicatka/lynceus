@@ -18,6 +18,12 @@ SOURCE_PARAM = "{{inputs.parameters.source}}"
 SHARD_SUFFIX = ".parquet"
 SHARD_PREFIX = "shard_"
 
+TTL_STRATEGY = TTLStrategy(
+    seconds_after_completion=86400,
+    seconds_after_success=60,
+    seconds_after_failure=86400,
+)
+
 
 def shard_ids(num_shards: int) -> list[int]:
     return list(range(num_shards))
@@ -37,7 +43,6 @@ def new_workflow(
     *,
     priority: int | None = None,
     pod_priority_class_name: str | None = None,
-    ttl_strategy: TTLStrategy | None = None,
 ) -> Workflow:
     return Workflow(
         generate_name=f"{name_prefix}-{suffix}-",
@@ -45,5 +50,5 @@ def new_workflow(
         service_account_name=SERVICE_ACCOUNT_NAME,
         priority=priority,
         pod_priority_class_name=pod_priority_class_name,
-        ttl_strategy=ttl_strategy,
+        ttl_strategy=TTL_STRATEGY,
     )
