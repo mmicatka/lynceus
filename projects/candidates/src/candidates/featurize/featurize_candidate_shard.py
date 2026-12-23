@@ -2,7 +2,6 @@
 
 
 import datetime
-import inspect
 import json
 import os
 import time
@@ -80,27 +79,21 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
 
 def _init_worker(
     generator_names: list[str],
-    checkpoint_path: Path | None = None,
 ) -> None:
     global _WORKER_GENERATORS
     _WORKER_GENERATORS = {
         generator.name: generator
-        for generator in _build_feature_generators(generator_names, checkpoint_path)
+        for generator in _build_feature_generators(generator_names)
     }
 
 
 def _build_feature_generators(
     generator_names: list[str],
-    checkpoint_path: Path | None = None,
 ) -> list[FeatureGenerator]:
     generators: list[FeatureGenerator] = []
     for name in generator_names:
         factory = FEATURE_GENERATOR_REGISTRY[name]
-        params = inspect.signature(factory).parameters
-        if checkpoint_path is not None and "artifact_path" in params:
-            generators.append(factory(artifact_path=checkpoint_path))
-        else:
-            generators.append(factory())
+        generators.append(factory())
     return generators
 
 
@@ -261,7 +254,6 @@ def _write_feature_file(
     batch_size: int,
     chunk_size: int,
     num_workers: int,
-    checkpoint_path: Path | None = None,
 ) -> None:
     parquet_file = pq.ParquetFile(input_path)
     num_rows = parquet_file.metadata.num_rows
@@ -272,7 +264,7 @@ def _write_feature_file(
         with ProcessPoolExecutor(
             max_workers=num_workers,
             initializer=_init_worker,
-            initargs=(cpu_names, checkpoint_path),
+            initargs=(cpu_names),
             max_tasks_per_child=MAX_TASKS_PER_CHILD,
         ) as executor:
             for i, batch in enumerate(parquet_file.iter_batches(batch_size=batch_size)):
@@ -390,13 +382,6 @@ def _generate_via_staged_output(
     help="Local directory for the feature file before it is copied to --output "
     "(defaults to the system temp directory).",
 )
-@click.option(
-    "--checkpoint-path",
-    "checkpoint_path",
-    type=click.Path(exists=True, dir_okay=False, readable=True, path_type=Path),
-    default=None,
-    help="Path to the model checkpoint/artifact file.",
-)
 @wide_log(logger)
 def featurize_candidate_shard(
     source_root: Path,
@@ -408,12 +393,11 @@ def featurize_candidate_shard(
     num_workers: int,
     features: tuple[str, ...],
     scratch_dir: str | None,
-    checkpoint_path: Path | None,
 ) -> None:
     click.echo(f"Processing {input_path}...")
 
     feature_names = list(features)
-    feature_generators = _build_feature_generators(feature_names, checkpoint_path)
+    feature_generators = _build_feature_generators(feature_names)
     expected_fields = _expected_schema_fields(
         pq.ParquetFile(input_path).schema_arrow, feature_generators
     )
@@ -424,8 +408,6 @@ def featurize_candidate_shard(
         "features": sorted(feature_names),
         "expected_fields": sorted(expected_fields),
     }
-    if checkpoint_path is not None:
-        expected_state["checkpoint_path"] = str(checkpoint_path.resolve())
 
     manifest = _input_manifest(
         input_path,

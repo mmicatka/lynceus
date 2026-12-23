@@ -54,7 +54,6 @@ targets = { workspace = true }
 # workflows
 workflows = { workspace = true }
 # dev
-notebooks = { workspace = true }
 lynceus-notebooks = { workspace = true }
 utils = { workspace = true }
 torch = [

@@ -4,7 +4,6 @@
 MOLECULAR_FEATURES = [
     "atom_pair",
     "autocorr",
-    "conformer_3d",
     "descriptors",
     "ecfp",
     "functional_groups",

@@ -140,7 +140,6 @@ def _build_featurize_shard_dag(
     templates: TemplateFactory,
     sample_paths: SamplePaths,
     features: list[str],
-    checkpoint_path: str | None = None,
 ) -> DAG:
     featurize_shard = templates.build(
         TemplateName.FEATURIZE_CANDIDATE_SHARD,
@@ -155,8 +154,6 @@ def _build_featurize_shard_dag(
         "manifest_prefix": sample_paths.featurized_manifests,
         "features": features,
     }
-    if checkpoint_path is not None:
-        arguments["checkpoint_path"] = checkpoint_path
 
     with DAG(
         name=FEATURIZE_SHARD_DAG, inputs=[Parameter(name=SOURCE_INPUT_NAME)]
@@ -173,11 +170,8 @@ def _build_fanout_dag(
     templates: TemplateFactory,
     sample_paths: SamplePaths,
     features: list[str],
-    checkpoint_path: str | None = None,
 ) -> DAG:
-    featurize_shard_dag = _build_featurize_shard_dag(
-        templates, sample_paths, features, checkpoint_path
-    )
+    featurize_shard_dag = _build_featurize_shard_dag(templates, sample_paths, features)
     with DAG(
         name=FEATURIZE_FANOUT_DAG,
         inputs=[Parameter(name=SOURCES_PARAM)],
@@ -211,9 +205,7 @@ def build_featurize_candidates_dag(
 
         plan_task = _plan_task(plan, sample_paths, featurize_gate)
 
-        fanout_dag = _build_fanout_dag(
-            templates, sample_paths, features, configs.paths.checkpoint
-        )
+        fanout_dag = _build_fanout_dag(templates, sample_paths, features)
         fanout_task = fanout_dag(
             name="featurize-shards-fanout",
             when=featurize_gate,

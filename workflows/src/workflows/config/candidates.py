@@ -20,7 +20,6 @@ from workflows.config.storage import BasedPrefixGroup, PrefixGroup
 class CandidateFeature(StrEnum):
     ATOM_PAIR = "atom_pair"
     AUTOCORR = "autocorr"
-    CONFORMER_3D = "conformer_3d"
     DESCRIPTORS = "descriptors"
     ECFP = "ecfp"
     FUNCTIONAL_GROUPS = "functional_groups"
@@ -112,7 +111,7 @@ class CandidateSampleConfig(StrictModel):
 
 
 class CandidatesStorage(BasedPrefixGroup):
-    checkpoint: StoragePrefix | None = None
+    pass
 
 
 class CandidatesConfig(StrictModel):
@@ -123,11 +122,6 @@ class CandidatesConfig(StrictModel):
     @property
     def root(self) -> PurePosixPath:
         return PurePosixPath(self.storage.base)
-
-    def checkpoint_prefix(self) -> PurePosixPath | None:
-        if self.storage.checkpoint is None:
-            return None
-        return self.root / self.storage.checkpoint
 
     def sample_root(self, name: str) -> PurePosixPath:
         if name not in self.samples:
