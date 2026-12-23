@@ -6,7 +6,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
-from hera.workflows import RetryStrategy
+from hera.workflows import RetryPolicy, RetryStrategy
 from pydantic import Field, model_validator
 
 from workflows.config.common import StrictModel, load_config
@@ -18,7 +18,10 @@ from workflows.config.k8s import (
     VolumeConfig,
 )
 
-RETRY_STRATEGY = RetryStrategy(limit=3, retry_policy="Always")
+RETRY_STRATEGY = RetryStrategy(
+    limit=5,
+    retry_policy=RetryPolicy.always,
+)
 
 
 class TemplateName(StrEnum):
@@ -60,7 +63,7 @@ class TemplateSpec(StrictModel):
     node_selector: Mapping[str, str] = Field(default_factory=dict)
     tolerations: tuple[TolerationConfig, ...] = ()
     runtime_class_name: str | None = None
-    retry_strategy: RetryStrategy = RETRY_STRATEGY
+    retry_strategy: RetryStrategy | None = RETRY_STRATEGY
 
     @property
     def scratch_path(self) -> str:

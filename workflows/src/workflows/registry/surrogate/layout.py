@@ -1,4 +1,4 @@
-# workflows/src/workflows/registry/surrogate/__init__.py
+# workflows/src/workflows/registry/surrogate/layout.py
 
 
 import os
@@ -15,8 +15,6 @@ STAGING_DIRNAME = "staging"
 ROUNDS_DIRNAME = "rounds"
 MODELS_DIRNAME = "models"
 SURVIVORS_DIRNAME = "survivors"
-FEATURIZED_SUBDIR = "featurized"
-PREPROCESSED_SUBDIR = "preprocessed"
 VALIDATION_LABEL = "validation"
 SITE_PARAMETERS = ("ensemble", "site_id", "member_id", "center")
 LIGHTGBM_MODEL_FILENAME = "model.joblib"
@@ -123,14 +121,6 @@ class StageLayout(SplitLayout):
     @property
     def survivors_prefix(self) -> str:
         return f"{self.stage_prefix}/{SURVIVORS_DIRNAME}"
-
-    @property
-    def survivors_featurized_prefix(self) -> str:
-        return f"{self.survivors_prefix}/{FEATURIZED_SUBDIR}"
-
-    @property
-    def survivors_preprocessed_prefix(self) -> str:
-        return f"{self.survivors_prefix}/{PREPROCESSED_SUBDIR}"
 
     def label_prefix(self, label: str) -> str:
         return f"{self.stage_prefix}/{ROUNDS_DIRNAME}/{label}"

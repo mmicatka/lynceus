@@ -1,7 +1,7 @@
 # workflows/src/workflows/registry/common/core.py
 
 
-from hera.workflows import Workflow
+from hera.workflows import Workflow, models
 
 from workflows.config.templates import TemplatesConfig
 from workflows.templates import TemplateFactory
@@ -16,6 +16,8 @@ SHARD_FOLDER_PREFIX = "shard_id="
 SOURCE_PARAM = "{{inputs.parameters.source}}"
 SHARD_SUFFIX = ".parquet"
 SHARD_PREFIX = "shard_"
+
+POD_GC_DEFAULT = models.PodGC(delete_delay_duration="1m", strategy="OnPodSuccess")
 
 
 def shard_ids(num_shards: int) -> list[int]:
@@ -43,4 +45,5 @@ def new_workflow(
         service_account_name=SERVICE_ACCOUNT_NAME,
         priority=priority,
         pod_priority_class_name=pod_priority_class_name,
+        pod_gc=POD_GC_DEFAULT,
     )
