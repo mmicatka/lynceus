@@ -1,8 +1,7 @@
 # workflows/src/workflows/registry/common/core.py
 
 
-from hera.workflows import Workflow
-from hera.workflows.models import TTLStrategy
+from hera.workflows import Workflow, models
 
 from workflows.config.templates import TemplatesConfig
 from workflows.templates import TemplateFactory
@@ -18,11 +17,7 @@ SOURCE_PARAM = "{{inputs.parameters.source}}"
 SHARD_SUFFIX = ".parquet"
 SHARD_PREFIX = "shard_"
 
-TTL_STRATEGY = TTLStrategy(
-    seconds_after_completion=86400,
-    seconds_after_success=60,
-    seconds_after_failure=86400,
-)
+POD_GC_DEFAULT = models.PodGC(delete_delay_duration="1m", strategy="OnPodSuccess")
 
 
 def shard_ids(num_shards: int) -> list[int]:
@@ -50,5 +45,5 @@ def new_workflow(
         service_account_name=SERVICE_ACCOUNT_NAME,
         priority=priority,
         pod_priority_class_name=pod_priority_class_name,
-        ttl_strategy=TTL_STRATEGY,
+        pod_gc=POD_GC_DEFAULT,
     )

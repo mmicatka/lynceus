@@ -19,7 +19,7 @@ from workflows.config.k8s import (
 )
 
 RETRY_STRATEGY = RetryStrategy(
-    limit=4,
+    limit=5,
     retry_policy=RetryPolicy.always,
 )
 
