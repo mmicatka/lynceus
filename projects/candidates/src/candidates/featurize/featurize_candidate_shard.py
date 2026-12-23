@@ -26,10 +26,7 @@ from candidates.featurize.generators.feature_generator import (
     FeatureGenerator,
 )
 from candidates.preprocess.shard_processor import (
-    BOLTZMANN_WEIGHTS_COLUMN,
-    ENERGIES_COLUMN,
     MOL_BINARY_COLUMN,
-    STANDARDIZED_SMILES_COLUMN,
 )
 
 os.environ["OMP_NUM_THREADS"] = "1"
@@ -43,14 +40,7 @@ RUN_TIME_KEY = "run_time"
 NUM_ROWS_KEY = "num_rows"
 MANIFEST_FILE_SUFFIX = ".manifest.json"
 MAX_TASKS_PER_CHILD = 100
-CONFORMER_COLUMN = "conformer"
-DROPPED_COLUMNS = [
-    CONFORMER_COLUMN,
-    STANDARDIZED_SMILES_COLUMN,
-    MOL_BINARY_COLUMN,
-    ENERGIES_COLUMN,
-    BOLTZMANN_WEIGHTS_COLUMN,
-]
+DROPPED_COLUMNS = []
 
 logger = get_lynceus_logger()
 
