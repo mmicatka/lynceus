@@ -3,7 +3,8 @@
 
 def featurize_candidate_shard_template(
     base_path: str,
-    source: str,
+    batch: list[str],
+    output_file: str,
     input_prefix: str,
     output_prefix: str,
     manifest_prefix: str,
@@ -13,19 +14,21 @@ def featurize_candidate_shard_template(
     import os
     import subprocess
 
-    cmd = [
-        "featurize-candidate-shard",
-        "--source-root",
-        base_path,
-        "--input",
-        os.path.join(base_path, input_prefix, source),
-        "--output",
-        os.path.join(base_path, output_prefix, source),
-        "--manifest-dir",
-        os.path.join(base_path, manifest_prefix),
-        "--num-workers",
-        str(num_workers),
-    ]
+    cmd = ["featurize-candidate-shard", "--source-root", base_path]
+
+    for source in batch:
+        cmd.extend(["--input", os.path.join(base_path, input_prefix, source)])
+
+    cmd.extend(
+        [
+            "--output",
+            os.path.join(base_path, output_prefix, output_file),
+            "--manifest-dir",
+            os.path.join(base_path, manifest_prefix),
+            "--num-workers",
+            str(num_workers),
+        ]
+    )
 
     for feature in features:
         cmd.extend(["--features", feature])

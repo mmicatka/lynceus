@@ -68,6 +68,12 @@ class ShardingConfig(StrictModel):
     num_shards: PositiveInt
 
 
+class BatchingConfig(StrictModel):
+    target_batch_mb: PositiveInt
+    min_batches: PositiveInt = 1
+    max_batches: PositiveInt | None = None
+
+
 class CandidatePoolConfig(StrictModel):
     storage: PoolStorage
     sharding: ShardingConfig
@@ -117,6 +123,12 @@ class CandidatesStorage(BasedPrefixGroup):
 class CandidatesConfig(StrictModel):
     storage: CandidatesStorage
     candidate_pool: CandidatePoolConfig
+    preprocess_batching: BatchingConfig = Field(
+        default_factory=lambda: BatchingConfig(target_batch_mb=64)
+    )
+    featurize_batching: BatchingConfig = Field(
+        default_factory=lambda: BatchingConfig(target_batch_mb=256)
+    )
     samples: Mapping[ConfigSlug, CandidateSampleConfig]
 
     @property

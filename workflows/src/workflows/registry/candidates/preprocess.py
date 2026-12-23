@@ -12,9 +12,6 @@ from workflows.config.paths import SamplePaths
 from workflows.config.templates import TemplateName
 from workflows.registry.common.core import (
     ENTRYPOINT_DAG,
-    ITEM_PARAM,
-    SOURCE_INPUT_NAME,
-    SOURCE_PARAM,
     get_template_factory,
     new_workflow,
 )
@@ -43,6 +40,12 @@ SHARD_FILE_GLOB = "*.parquet"
 
 PREPROCESSED_KEY = "preprocessed"
 SAMPLE_KEY = "sample"
+
+BATCHES_PARAM = "batches"
+BATCH_INPUT_NAME = "batch"
+OUTPUT_INPUT_NAME = "output"
+BATCH_PARAM = "{{inputs.parameters.batch}}"
+OUTPUT_PARAM = "{{inputs.parameters.output}}"
 
 TaskFactory = Callable[..., Task]
 
@@ -142,13 +145,18 @@ def _build_preprocess_shard_dag(
     )
 
     with DAG(
-        name=PREPROCESS_SHARD_DAG, inputs=[Parameter(name=SOURCE_INPUT_NAME)]
+        name=PREPROCESS_SHARD_DAG,
+        inputs=[
+            Parameter(name=BATCH_INPUT_NAME),
+            Parameter(name=OUTPUT_INPUT_NAME),
+        ],
     ) as dag:
         preprocess_shard(
             name="preprocess-shard",
             arguments={
                 "base_path": sample_paths.mount_path,
-                "source": SOURCE_PARAM,
+                "batch": BATCH_PARAM,
+                "output_file": OUTPUT_PARAM,
                 "input_prefix": sample_paths.raw,
                 "output_prefix": sample_paths.preprocessed_shards,
                 "manifest_prefix": sample_paths.preprocessed_manifests,
@@ -166,13 +174,16 @@ def _build_fanout_dag(
 
     with DAG(
         name=PREPROCESS_FANOUT_DAG,
-        inputs=[Parameter(name=SOURCES_PARAM)],
+        inputs=[Parameter(name=BATCHES_PARAM)],
     ) as dag:
         Task(
             name="preprocess-shards",
             template=preprocess_shard_dag,
-            with_param=f"{{{{inputs.parameters.{SOURCES_PARAM}}}}}",
-            arguments={SOURCE_INPUT_NAME: ITEM_PARAM},
+            with_param=f"{{{{inputs.parameters.{BATCHES_PARAM}}}}}",
+            arguments={
+                BATCH_INPUT_NAME: "{{item.inputs}}",
+                OUTPUT_INPUT_NAME: "{{item.output}}",
+            },
         )
 
     return dag

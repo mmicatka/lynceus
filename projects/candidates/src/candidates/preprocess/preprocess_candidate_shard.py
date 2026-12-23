@@ -27,13 +27,13 @@ def _manifest_path(manifest_dir: Path, output_path: Path) -> Path:
 
 
 def _input_manifest(
-    input_path: str,
+    input_paths: list[str],
     manifest_path: Path,
     source_root: Path,
     expected_state: dict,
 ) -> Manifest:
     return Manifest(filepath=manifest_path, data=expected_state).set_source_files(
-        [input_path], source_root
+        input_paths, source_root
     )
 
 
@@ -50,10 +50,11 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
 )
 @click.option(
     "--input",
-    "input_path",
+    "input_paths",
     required=True,
+    multiple=True,
     type=click.Path(exists=True, dir_okay=False, readable=True),
-    help="Path to the input Parquet file.",
+    help="Path to an input Parquet file (repeatable).",
 )
 @click.option(
     "--output",
@@ -91,7 +92,7 @@ def _already_generated(manifest: Manifest, output_path: Path) -> bool:
 @wide_log(logger)
 def preprocess_candidate_shard(
     source_root: Path,
-    input_path: str,
+    input_paths: tuple[str, ...],
     output_path: Path,
     manifest_dir: Path,
     batch_size: int,
@@ -102,8 +103,8 @@ def preprocess_candidate_shard(
     rmsd_threshold: float,
     scratch_dir: str | None,
 ) -> None:
-
-    click.echo(f"Processing {input_path}...")
+    inputs = list(input_paths)
+    click.echo(f"Processing {len(inputs)} input file(s) into {output_path}...")
 
     config = ConformerConfig(
         num_raw_conformers=num_raw_conformers,
@@ -115,7 +116,7 @@ def preprocess_candidate_shard(
         **asdict(config),
     }
     manifest = _input_manifest(
-        input_path,
+        inputs,
         _manifest_path(manifest_dir, output_path),
         source_root,
         expected_state,
@@ -131,7 +132,7 @@ def preprocess_candidate_shard(
 
     logger.info(
         "Preprocessing",
-        source=input_path,
+        sources=inputs,
         output_path=output_path,
         source_root=str(source_root),
         workers=num_workers,
@@ -141,7 +142,7 @@ def preprocess_candidate_shard(
 
     start_time = time.perf_counter()
     process_conformer_shard(
-        input_path,
+        inputs,
         output_path,
         num_workers,
         scratch_dir,
@@ -150,7 +151,9 @@ def preprocess_candidate_shard(
 
     elapsed_time = time.perf_counter() - start_time
     manifest.data[RUN_TIME_KEY] = str(datetime.timedelta(seconds=elapsed_time))
-    manifest.data[NUM_ROWS_KEY] = pq.ParquetFile(input_path).metadata.num_rows
+    manifest.data[NUM_ROWS_KEY] = sum(
+        pq.ParquetFile(path).metadata.num_rows for path in inputs
+    )
     manifest.save()
 
     logger.info("Finished preprocessing", manifest=manifest.data)

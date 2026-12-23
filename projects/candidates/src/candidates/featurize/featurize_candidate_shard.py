@@ -63,13 +63,13 @@ def _manifest_path(manifest_dir: Path, output_path: Path) -> Path:
 
 
 def _input_manifest(
-    input_path: str,
+    input_paths: list[str],
     manifest_path: Path,
     source_root: Path,
     expected_state: dict,
 ) -> Manifest:
     return Manifest(filepath=manifest_path, data=expected_state).set_source_files(
-        [input_path], source_root
+        input_paths, source_root
     )
 
 
@@ -195,12 +195,14 @@ def _expected_state(
 
 
 def _write_feature_file(
-    input_file: pq.ParquetFile,
+    input_files: list[pq.ParquetFile],
     output_file: Path,
     generators: list[FeatureGenerator],
     settings: ProcessingSettings,
 ) -> None:
-    num_rows = input_file.metadata.num_rows
+    total_rows = sum(f.metadata.num_rows for f in input_files)
+    processed_rows = 0
+    batch_index = 0
     writer: pq.ParquetWriter | None = None
 
     with ExitStack() as stack:
@@ -212,25 +214,29 @@ def _write_feature_file(
                 max_tasks_per_child=MAX_TASKS_PER_CHILD,
             )
         )
-        batches = input_file.iter_batches(batch_size=settings.batch_size)
-        for index, batch in enumerate(batches, start=1):
-            new_batch = _process_batch(batch, generators, settings.chunk_size, executor)
-            if writer is None:
-                writer = stack.enter_context(
-                    pq.ParquetWriter(output_file, new_batch.schema)
+        for input_file in input_files:
+            for batch in input_file.iter_batches(batch_size=settings.batch_size):
+                batch_index += 1
+                new_batch = _process_batch(
+                    batch, generators, settings.chunk_size, executor
                 )
-            writer.write_batch(new_batch)
+                if writer is None:
+                    writer = stack.enter_context(
+                        pq.ParquetWriter(output_file, new_batch.schema)
+                    )
+                writer.write_batch(new_batch)
+                processed_rows += new_batch.num_rows
 
-            logger.info(
-                "Processed batch",
-                batch_index=index,
-                processed=min(index * settings.batch_size, num_rows),
-                total_rows=num_rows,
-            )
+                logger.info(
+                    "Processed batch",
+                    batch_index=batch_index,
+                    processed=processed_rows,
+                    total_rows=total_rows,
+                )
 
 
 def _generate_via_staged_output(
-    input_file: pq.ParquetFile,
+    input_files: list[pq.ParquetFile],
     output_path: Path,
     generators: list[FeatureGenerator],
     settings: ProcessingSettings,
@@ -242,7 +248,7 @@ def _generate_via_staged_output(
         scratch_dir=scratch_dir,
     ) as local_output:
         _write_feature_file(
-            input_file, local_output / output_path.name, generators, settings
+            input_files, local_output / output_path.name, generators, settings
         )
 
 
@@ -263,10 +269,11 @@ def _save_run_manifest(
 )
 @click.option(
     "--input",
-    "input_path",
+    "input_paths",
     required=True,
+    multiple=True,
     type=click.Path(exists=True, dir_okay=False, readable=True),
-    help="Path to the input Parquet file.",
+    help="Path to an input Parquet file (repeatable).",
 )
 @click.option(
     "--output",
@@ -326,7 +333,7 @@ def _save_run_manifest(
 @wide_log(logger)
 def featurize_candidate_shard(
     source_root: Path,
-    input_path: str,
+    input_paths: tuple[str, ...],
     output_path: Path,
     manifest_dir: Path,
     batch_size: int,
@@ -335,18 +342,19 @@ def featurize_candidate_shard(
     features: tuple[str, ...],
     scratch_dir: str | None,
 ) -> None:
-    click.echo(f"Processing {input_path}...")
+    inputs = list(input_paths)
+    click.echo(f"Processing {len(inputs)} input file(s) into {output_path}...")
 
     feature_names = list(features)
     generators = _build_feature_generators(feature_names)
     settings = ProcessingSettings(batch_size, chunk_size, num_workers)
 
-    input_file = pq.ParquetFile(input_path)
-    num_rows = input_file.metadata.num_rows
-    expected_fields = _expected_schema_fields(input_file.schema_arrow, generators)
+    input_files = [pq.ParquetFile(path) for path in inputs]
+    num_rows = sum(f.metadata.num_rows for f in input_files)
+    expected_fields = _expected_schema_fields(input_files[0].schema_arrow, generators)
 
     manifest = _input_manifest(
-        input_path,
+        inputs,
         _manifest_path(manifest_dir, output_path),
         source_root,
         _expected_state(feature_names, settings, expected_fields),
@@ -362,7 +370,7 @@ def featurize_candidate_shard(
 
     logger.info(
         "Generating features",
-        source=input_path,
+        sources=inputs,
         output_path=output_path,
         source_root=str(source_root),
         workers=num_workers,
@@ -372,7 +380,7 @@ def featurize_candidate_shard(
 
     start_time = time.perf_counter()
     _generate_via_staged_output(
-        input_file, output_path, generators, settings, scratch_dir
+        input_files, output_path, generators, settings, scratch_dir
     )
     _save_run_manifest(manifest, time.perf_counter() - start_time, num_rows)
 

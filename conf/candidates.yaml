@@ -16,6 +16,14 @@ candidate_pool:
     max_batch_gib: 10
     num_shards: 512
 
+preprocess_batching:
+  target_batch_mb: 64
+  min_batches: 4
+
+featurize_batching:
+  target_batch_mb: 1024
+  min_batches: 4
+
 samples:
   1m:
     num_samples: 1000000
