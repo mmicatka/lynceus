@@ -3,7 +3,6 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Literal
 
 import numpy as np
 import pyarrow as pa
@@ -18,7 +17,6 @@ class FeatureChunk:
 
 class FeatureGenerator(ABC):
     name: str
-    device: Literal["cpu", "gpu"] = "cpu"
 
     @abstractmethod
     def compute_batch(self, batch: list[Mol]) -> list[list[float] | None]: ...
