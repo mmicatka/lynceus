@@ -28,10 +28,8 @@ DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
 class TrainData:
     train_features_paths: list[str]
     train_labels_paths: list[str]
-    train_preprocessed_paths: list[str]
     validation_features_path: str | None
     validation_labels_path: str
-    validation_preprocessed_path: str | None
     features: list[str]
     threshold: float
     random_seed: int
@@ -50,7 +48,6 @@ class SurrogateModel(Protocol):
     def score_eligible(
         self,
         featurized_chunk: pa.Table,
-        preprocessed_chunk: pa.Table | None,
         eligible: np.ndarray,
     ) -> np.ndarray:
         """
