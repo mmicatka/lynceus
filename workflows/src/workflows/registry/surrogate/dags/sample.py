@@ -64,13 +64,11 @@ def _exclusion_globs(layout: SplitLayout, spec: SampleSpec) -> list[str]:
 
 def _source_globs(
     featurized_shards: str,
-    preprocessed_shards: str,
     layout: SplitLayout,
     spec: SampleSpec,
 ) -> list[str]:
     return [
         f"{featurized_shards}/{SOURCE_GLOB}",
-        f"{preprocessed_shards}/{SOURCE_GLOB}",
         *_model_globs(layout, spec),
         *_exclusion_globs(layout, spec),
     ]
@@ -83,7 +81,6 @@ def _manifest_fields(spec: SampleSpec) -> dict[str, Any]:
 def _plan_task(
     templates: SampleTemplates,
     featurized_shards: str,
-    preprocessed_shards: str,
     layout: SplitLayout,
     spec: SampleSpec,
 ) -> Task:
@@ -92,7 +89,6 @@ def _plan_task(
         arguments={
             "base_path": layout.base_path,
             "featurized_prefix": featurized_shards,
-            "preprocessed_prefix": preprocessed_shards,
             "persist_file": _plan_path(layout, spec),
             **spec.plan_arguments(),
         },
@@ -102,7 +98,6 @@ def _plan_task(
 def check_task(
     templates: SampleTemplates,
     featurized_shards: str,
-    preprocessed_shards: str,
     layout: SplitLayout,
     spec: SampleSpec,
     name: str,
@@ -120,9 +115,7 @@ def check_task(
             "base_path": layout.base_path,
             "manifest": state_path(layout, spec),
             "expect": json_arg(expected),
-            "source_globs": _source_globs(
-                featurized_shards, preprocessed_shards, layout, spec
-            ),
+            "source_globs": _source_globs(featurized_shards, layout, spec),
             "result_file": MATCHES_PATH,
         },
     )
@@ -152,7 +145,6 @@ def update_manifest_task(
 def _sample_shards_task(
     templates: SampleTemplates,
     featurized_shards: str,
-    preprocessed_shards: str,
     output_prefix: str,
     layout: SplitLayout,
     spec: SampleSpec,
@@ -167,7 +159,6 @@ def _sample_shards_task(
             "base_path": layout.base_path,
             "source": ITEM_PARAM,
             "featurized_input_prefix": featurized_shards,
-            "preprocessed_input_prefix": preprocessed_shards,
             "output_prefix": output_prefix,
             **spec.shard_arguments(),
         },
@@ -197,26 +188,23 @@ def build_sample_dag(
     layout: SplitLayout,
     spec: SampleSpec,
     featurized_shards: str | None = None,
-    preprocessed_shards: str | None = None,
     shard_output_prefix: str | None = None,
     merge_shards: bool = True,
 ) -> DAG:
     default_paths = resolve_sample_paths(configs)
     in_featurized = featurized_shards or default_paths.featurized_shards
-    in_preprocessed = preprocessed_shards or default_paths.preprocessed_shards
     out_prefix = shard_output_prefix or layout.staging_prefix(spec.label)
 
     with DAG(
         name=spec.dag_name,
         inputs=[Parameter(name=name) for name in SAMPLE_PARAMETERS],
     ) as dag:
-        plan_task = _plan_task(templates, in_featurized, in_preprocessed, layout, spec)
+        plan_task = _plan_task(templates, in_featurized, layout, spec)
         fields = _manifest_fields(spec)
 
         check_sampled = check_task(
             templates,
             in_featurized,
-            in_preprocessed,
             layout,
             spec,
             "check-sampled",
@@ -227,7 +215,6 @@ def build_sample_dag(
         sample_task = _sample_shards_task(
             templates,
             in_featurized,
-            in_preprocessed,
             out_prefix,
             layout,
             spec,
@@ -250,7 +237,6 @@ def build_sample_dag(
             check_merged = check_task(
                 templates,
                 in_featurized,
-                in_preprocessed,
                 layout,
                 spec,
                 "check-merged",
