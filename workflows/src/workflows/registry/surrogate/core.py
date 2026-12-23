@@ -68,7 +68,7 @@ def build_surrogate_stage2_workflow(configs: WorkflowConfigs) -> Workflow:
         configs,
         "stage2",
         surrogate.stage2,
-        featurized_shards=stage1_layout.survivors_featurized_prefix,
-        preprocessed_shards=stage1_layout.survivors_preprocessed_prefix,
+        featurized_shards=stage1_layout.survivors_prefix,
+        preprocessed_shards=stage1_layout.survivors_prefix,
     )
     return _build_stage_workflow(configs, plan)
