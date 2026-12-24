@@ -1,24 +1,21 @@
 ---
 x-defs:
   images:
-    candidates_cpu: &candidates_cpu_image
-      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
-      image_pull_policy: "IfNotPresent"
-    candidates_gpu: &candidates_gpu_image
-      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-gpu
-      image_pull_policy: "IfNotPresent"
+    candidates: &candidates_image
+      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image_pull_policy: "Always"
     targets: &targets_image
       reference: registry.nebula.lan:5000/lynceus/targets:0.1.0
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     surrogate_cpu: &surrogate_cpu_image
       reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-cpu
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     surrogate_gpu: &surrogate_gpu_image
       reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-gpu
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     docking: &docking_image
       reference: registry.nebula.lan:5000/lynceus/lynceus-dock:0.1.0
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
 
   resources:
     low_cpu: &low_cpu
@@ -96,68 +93,67 @@ templates:
   ##### Candidates #####
   plan_shard_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_shard_layout:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   shard_candidates:
     resources: *med_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
     scratch: *scratch_50gb
 
   merge_shards:
     resources: *med_cpu_high_ram
-    image: *candidates_cpu_image
+    image: *candidates_image
     scratch: *scratch_50gb
 
   subsample_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   plan_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   preprocess_candidate_shard:
     resources: *med_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
     scratch: *scratch_50gb
 
   plan_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   featurize_candidate_shard:
-    image: *candidates_gpu_image
+    image: *candidates_image
+    resources: *med_cpu
     scratch: *scratch_50gb
-    resources: *gpu_12c_12g_1gpu
-    <<: *gpu_runtime
 
   ##### Targets #####
   download_pdbs:
