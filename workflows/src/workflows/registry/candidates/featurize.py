@@ -7,6 +7,7 @@ from typing import Any
 from hera.workflows import DAG, Parameter, Task, Workflow
 from hera.workflows.models import ValueFrom
 
+from workflows.config.candidates import BatchingConfig
 from workflows.config.core import WorkflowConfigs
 from workflows.config.paths import SamplePaths
 from workflows.config.templates import TemplateName
@@ -35,7 +36,6 @@ FEATURIZE_CANDIDATES_DAG = "featurize-candidates-dag"
 FEATURIZE_FANOUT_DAG = "featurize-shards-fanout-dag"
 FEATURIZE_SHARD_DAG = "featurize-shard-dag"
 
-SOURCES_PARAM = "sources"
 SHARD_FILE_GLOB = "*.parquet"
 
 FEATURIZED_KEY = "featurized"
@@ -58,9 +58,11 @@ def _completed_fields(configs: WorkflowConfigs) -> dict[str, Any]:
     return {SAMPLE_KEY: configs.screen.candidates, FEATURIZED_KEY: True}
 
 
-def _sources_expression(plan_task: Task) -> str:
-    manifest = f"tasks['{plan_task.name}'].outputs.parameters.{MANIFEST_OUTPUT}"
-    return f"{{{{=toJson(fromJSON({manifest}).sources)}}}}"
+def _batches_expression(plan_task: Task) -> str:
+    return (
+        f"{{{{=fromJSON(tasks['{plan_task.name}'].outputs.parameters"
+        f"['{MANIFEST_OUTPUT}']).batches}}}}"
+    )
 
 
 def _sample_features(configs: WorkflowConfigs) -> list[str]:
@@ -90,17 +92,28 @@ def _build_verify_manifest(templates: TemplateFactory) -> TaskFactory:
     )
 
 
-def _plan_task(plan: TaskFactory, sample_paths: SamplePaths, when: str) -> Task:
+def _plan_task(
+    plan: TaskFactory,
+    sample_paths: SamplePaths,
+    batching: BatchingConfig,
+    when: str,
+) -> Task:
+    args: dict[str, Any] = {
+        "base_path": sample_paths.mount_path,
+        "input_prefix": sample_paths.preprocessed_shards,
+        "source_glob": SHARD_FILE_GLOB,
+        "output_file": MANIFEST_PATH,
+        "persist_file": sample_paths.featurized_manifest,
+        "target_batch_mb": batching.target_batch_mb,
+        "min_batches": batching.min_batches,
+    }
+    if batching.max_batches is not None:
+        args["max_batches"] = batching.max_batches
+
     return plan(
         name="plan-featurize",
         when=when,
-        arguments={
-            "base_path": sample_paths.mount_path,
-            "input_prefix": sample_paths.preprocessed_shards,
-            "source_glob": SHARD_FILE_GLOB,
-            "output_file": MANIFEST_PATH,
-            "persist_file": sample_paths.featurized_manifest,
-        },
+        arguments=args,
     )
 
 
@@ -203,6 +216,7 @@ def build_featurize_candidates_dag(
 ) -> DAG:
     sample_paths = _sample_paths(configs)
     features = _sample_features(configs)
+    batching = configs.candidates.featurize_batching
 
     with DAG(name=FEATURIZE_CANDIDATES_DAG) as dag:
         verify_manifest = _build_verify_manifest(templates)
@@ -214,13 +228,13 @@ def build_featurize_candidates_dag(
         check_task = _check_manifest_task(verify_manifest, sample_paths, configs)
         featurize_gate = when_unmatched(check_task)
 
-        plan_task = _plan_task(plan, sample_paths, featurize_gate)
+        plan_task = _plan_task(plan, sample_paths, batching, featurize_gate)
 
         fanout_dag = _build_fanout_dag(templates, sample_paths, features)
         fanout_task = fanout_dag(
             name="featurize-shards-fanout",
             when=featurize_gate,
-            arguments={SOURCES_PARAM: _sources_expression(plan_task)},
+            arguments={BATCHES_PARAM: _batches_expression(plan_task)},
         )
         write_task = _update_manifest_task(
             update_manifest, sample_paths, configs, featurize_gate

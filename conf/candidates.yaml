@@ -18,7 +18,7 @@ candidate_pool:
 
 preprocess_batching:
   target_batch_mb: 64
-  min_batches: 4
+  min_batches: 10
 
 featurize_batching:
   target_batch_mb: 1024
