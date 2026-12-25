@@ -33,6 +33,11 @@ x-defs:
         cpu: "4"
         memory: 4Gi
       limits: *med_cpu_res
+    med_cpu_low_ram: &med_cpu_low_ram
+      requests: &med_cpu_res_low_ram
+        cpu: "4"
+        memory: 2Gi
+      limits: *med_cpu_res_low_ram
     med_cpu_high_ram: &med_cpu_high_ram
       requests: &med_cpu_high_ram_res
         cpu: "4"
@@ -49,18 +54,11 @@ x-defs:
         memory: 28Gi
       limits: *high_cpu_high_ram_res
 
-    gpu_12c_12g_1gpu: &gpu_12c_12g_1gpu
-      requests: &gpu_12c_12g_1gpu_res
-        cpu: "12"
-        memory: 12Gi
-      limits: *gpu_12c_12g_1gpu_res
-      gpu: 1
-
-    gpu_4c_8g_1gpu: &gpu_4c_8g_1gpu
-      requests: &gpu_4c_8g_1gpu_res
-        cpu: "4"
+    gpu_8c_8g_1gpu: &gpu_8c_8g_1gpu
+      requests: &gpu_8c_8g_1gpu_res
+        cpu: "8"
         memory: 8Gi
-      limits: *gpu_4c_8g_1gpu_res
+      limits: *gpu_8c_8g_1gpu_res
       gpu: 1
 
     scratch_50gb: &scratch_50gb
@@ -134,7 +132,7 @@ templates:
     image: *candidates_image
 
   preprocess_candidate_shard:
-    resources: *med_cpu
+    resources: *med_cpu_low_ram
     image: *candidates_image
     scratch: *scratch_50gb
 
@@ -201,18 +199,18 @@ templates:
 
   surrogate_stage_2_sample:
     image: *surrogate_gpu_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb
 
   surrogate_stage_2_train:
     image: *surrogate_gpu_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb
 
   run_docking:
     image: *docking_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb
