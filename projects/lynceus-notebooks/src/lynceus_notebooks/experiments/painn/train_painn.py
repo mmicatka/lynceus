@@ -13,17 +13,15 @@ from lynceus_notebooks.experiments.painn.painn_surrogate import (
 
 @dataclass
 class TrainConfig:
-    batch_size: int = 64  # Keep >= 64 so each batch contains ~3-4 top-5% tail binders
-    grad_accum_steps: int = (
-        1  # Increase (e.g., 2-4) if using K > 1 conformers on 8 GB VRAM
-    )
+    batch_size: int = 64
+    grad_accum_steps: int = 4
     epochs: int = 30
     lr: float = 3e-4
     min_lr: float = 1e-5
     weight_decay: float = 1e-2
     warmup_epochs: int = 2
     max_grad_norm: float = 1.0
-    tau_start: float = 0.50  # Soft-min pooling temperature schedule (multi-conformer)
+    tau_start: float = 0.50
     tau_end: float = 0.15
     num_workers: int = 4
     ckpt_dir: str = "checkpoints_painn"

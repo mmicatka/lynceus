@@ -187,12 +187,13 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         trainer.fit(lit_module, datamodule=datamodule)
 
         if ckpt_cb.best_model_path and Path(ckpt_cb.best_model_path).is_file():
-            best_lit = PaiNNLightningModule.load_from_checkpoint(
-                ckpt_cb.best_model_path,
-                config=cfg,
-                target_type=data.target_type,
-                threshold=data.threshold,
-            )
+            with torch.serialization.safe_globals([TargetType]):
+                best_lit = PaiNNLightningModule.load_from_checkpoint(
+                    ckpt_cb.best_model_path,
+                    config=cfg,
+                    target_type=data.target_type,
+                    threshold=data.threshold,
+                )
             trained_model = best_lit.model
         else:
             trained_model = lit_module.model

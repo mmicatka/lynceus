@@ -12,7 +12,6 @@ import pyarrow as pa
 
 class ModelType(StrEnum):
     LIGHTGBM = "lightgbm"
-    MLP = "mlp"
     PAINN = "painn"
 
 
