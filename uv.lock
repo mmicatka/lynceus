@@ -538,17 +538,12 @@ dependencies = [
     { name = "click" },
     { name = "dimorphite-dl" },
     { name = "duckdb" },
-    { name = "huggingface-hub" },
     { name = "lynceus-core" },
     { name = "numpy" },
     { name = "pyarrow" },
     { name = "rdkit" },
     { name = "scikit-fingerprints" },
     { name = "structlog" },
-    { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'extra-11-lynceus-dev-cpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
-    { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
-    { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'extra-11-lynceus-dev-cpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
-    { name = "torch", version = "2.16.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'extra-11-lynceus-dev-gpu'" },
 ]
 
 [package.metadata]
@@ -556,14 +551,12 @@ requires-dist = [
     { name = "click", specifier = ">=8.4.2" },
     { name = "dimorphite-dl", git = "https://github.com/mmicatka/dimorphite_dl.git" },
     { name = "duckdb", specifier = ">=1.5.4" },
-    { name = "huggingface-hub", specifier = ">=1.33.0" },
     { name = "lynceus-core", editable = "libs/lynceus-core" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "pyarrow", specifier = ">=24.0.0" },
     { name = "rdkit", specifier = ">=2026.3.5" },
     { name = "scikit-fingerprints", specifier = ">=2.1.0" },
     { name = "structlog", specifier = ">=26.1.0" },
-    { name = "torch", specifier = ">=2.15.0" },
 ]
 
 [[package]]

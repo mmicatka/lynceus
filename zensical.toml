@@ -1,10 +1,10 @@
 [project]
-site_name = "Lynceus Documentation"
-site_url = "https://mmicatka.github.io/lynceus/"
+site_name        = "Lynceus Documentation"
+site_url         = "https://mmicatka.github.io/lynceus/"
 site_description = "A modular computational platform for discovering molecules that bind to specific protein conformational states."
-site_author = "Mike Micatka"
-copyright = "Copyright &copy; 2026 Mike Micatka"
-repo_url = "https://github.com/mmicatka/lynceus"
+site_author      = "Mike Micatka"
+copyright        = "Copyright &copy; 2026 Mike Micatka"
+repo_url         = "https://github.com/mmicatka/lynceus"
 
 nav = [
   "index.md",
@@ -12,7 +12,7 @@ nav = [
     "architecture/index.md",
     { "Candidates" = "architecture/candidates.md" },
     { "Targets" = "architecture/targets.md" },
-    { "Surrogate Model" = "architecture/surrogate.md" },
+    { "Screening Funnel" = "architecture/screening.md" },
   ] },
   { "Usage" = "usage/index.md" },
   { "Results" = [
@@ -47,19 +47,19 @@ features = [
 ]
 
 [[project.theme.palette]]
-media = "(prefers-color-scheme)"
+media       = "(prefers-color-scheme)"
 toggle.icon = "lucide/sun-moon"
 toggle.name = "Switch to light mode"
 
 [[project.theme.palette]]
-media = "(prefers-color-scheme: light)"
-scheme = "default"
+media       = "(prefers-color-scheme: light)"
+scheme      = "default"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
-media = "(prefers-color-scheme: dark)"
-scheme = "slate"
+media       = "(prefers-color-scheme: dark)"
+scheme      = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 
