@@ -50,8 +50,6 @@ def _validate_inputs(
     spec: ModelSpec,
     train_features_paths: list[str],
     validation_features_path: str | None,
-    train_preprocessed_paths: list[str],
-    validation_preprocessed_path: str | None,
 ) -> None:
     if spec.requires_features and (
         not train_features_paths or not validation_features_path
@@ -59,13 +57,6 @@ def _validate_inputs(
         raise click.UsageError(
             f"--model-type {spec.model_type} requires --train-features"
             f" and --validation-features."
-        )
-    if spec.requires_conformers and (
-        not train_preprocessed_paths or not validation_preprocessed_path
-    ):
-        raise click.UsageError(
-            f"--model-type {spec.model_type} requires --train-preprocessed"
-            f" and --validation-preprocessed."
         )
 
 
@@ -122,14 +113,6 @@ def _parse_hyperparameters(
     help=f"{PATH_SEPARATOR}-separated paths to the input featurized files.",
 )
 @click.option(
-    "--train-preprocessed",
-    "train_preprocessed_paths",
-    type=str,
-    default=None,
-    callback=_optional_split_paths,
-    help=f"{PATH_SEPARATOR}-separated paths to the input conformer files.",
-)
-@click.option(
     "--train-labels",
     "train_labels_paths",
     type=str,
@@ -143,13 +126,6 @@ def _parse_hyperparameters(
     type=str,
     default=None,
     help="Path to the validation featurized file.",
-)
-@click.option(
-    "--validation-preprocessed",
-    "validation_preprocessed_path",
-    type=str,
-    default=None,
-    help="Path to the validation conformer file.",
 )
 @click.option(
     "--validation-labels",
@@ -200,10 +176,8 @@ def _parse_hyperparameters(
 def train_model(
     source_root: Path,
     train_features_paths: list[str],
-    train_preprocessed_paths: list[str],
     train_labels_paths: list[str],
     validation_features_path: str | None,
-    validation_preprocessed_path: str | None,
     validation_labels_path: str,
     features: tuple[str, ...],
     model_path: str,
@@ -224,8 +198,6 @@ def train_model(
         spec,
         train_features_paths,
         validation_features_path,
-        train_preprocessed_paths,
-        validation_preprocessed_path,
     )
 
     click.echo(f"Training {model_type} ({resolved_target}) surrogate model...")
@@ -236,10 +208,8 @@ def train_model(
 
     input_files = [
         *train_features_paths,
-        *train_preprocessed_paths,
         *train_labels_paths,
         *([validation_features_path] if validation_features_path else []),
-        *([validation_preprocessed_path] if validation_preprocessed_path else []),
         validation_labels_path,
     ]
     model_config: dict[str, Any] = {
@@ -279,10 +249,8 @@ def train_model(
         TrainData(
             train_features_paths=train_features_paths,
             train_labels_paths=train_labels_paths,
-            train_preprocessed_paths=train_preprocessed_paths,
             validation_features_path=validation_features_path,
             validation_labels_path=validation_labels_path,
-            validation_preprocessed_path=validation_preprocessed_path,
             features=feature_cols,
             threshold=threshold,
             random_seed=RANDOM_SEED,
