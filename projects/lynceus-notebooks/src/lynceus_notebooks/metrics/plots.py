@@ -12,7 +12,6 @@ import polars as pl
 import seaborn as sns
 from matplotlib.axes import Axes
 from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 from matplotlib.ticker import FixedLocator, FuncFormatter
 
@@ -279,13 +278,6 @@ def plot_metric_panels(
         panel_title = f"{panel.title}" if add_prefix else panel.title
         panel.draw(ax, panel_title, ctx)
     return _close(fig)
-
-
-def _round_colors(count: int) -> list[str]:
-    if count <= 2:
-        return [ROUND_FIRST, ROUND_LAST][:count]
-    middle = sns.blend_palette(ROUND_MIDDLE, n_colors=count - 2)
-    return [ROUND_FIRST, *(to_hex(color) for color in middle), ROUND_LAST]
 
 
 def save_panels(
