@@ -64,12 +64,9 @@ class PaiNNSurrogate:
     def score_eligible(
         self,
         featurized_chunk: pa.Table,
-        preprocessed_chunk: pa.Table | None,
         eligible: np.ndarray,
     ) -> np.ndarray:
-        if preprocessed_chunk is None:
-            raise RuntimeError("PaiNNSurrogate requires preprocessed_chunk.")
-        df = pl.DataFrame(preprocessed_chunk).filter(pl.Series(eligible))
+        df = pl.DataFrame(featurized_chunk).filter(pl.Series(eligible))
         atomic_nums: list[torch.Tensor] = []
         coords: list[torch.Tensor] = []
         for mol_bytes in df[CONFORMERS_COLUMN].to_list():
@@ -128,31 +125,27 @@ def _compute_init_bias(train_ds: ConformerDataset, target_type: TargetType) -> f
 
 
 def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
-    if not data.train_preprocessed_paths or data.validation_preprocessed_path is None:
+    if not data.train_features_paths or data.validation_features_path is None:
         raise ValueError(
-            "Model 'painn' requires --train-preprocessed and --validation-preprocessed."
+            "Model 'painn' requires --train-features and --validation-features."
         )
 
     L.seed_everything(data.random_seed, workers=True)
     cfg = PaiNNConfig(**data.hyperparameters)
 
     train_ds, _ = load_conformer_dataset(
-        preprocessed_paths=data.train_preprocessed_paths,
+        feature_paths=data.train_features_paths,
         labels_paths=data.train_labels_paths,
         threshold=data.threshold,
         target_type=data.target_type,
         config=cfg,
-        feature_paths=data.train_features_paths or None,
     )
     val_ds, val_raw_affinity = load_conformer_dataset(
-        preprocessed_paths=[data.validation_preprocessed_path],
+        feature_paths=[data.validation_features_path],
         labels_paths=[data.validation_labels_path],
         threshold=data.threshold,
         target_type=data.target_type,
         config=cfg,
-        feature_paths=(
-            [data.validation_features_path] if data.validation_features_path else None
-        ),
     )
 
     init_bias = _compute_init_bias(train_ds, data.target_type)
@@ -244,7 +237,7 @@ register_model(
         model_type=ModelType.PAINN,
         supported_targets=frozenset({TargetType.BINARY, TargetType.REGRESSION}),
         default_target=TargetType.REGRESSION,
-        requires_features=False,
+        requires_features=True,
         requires_conformers=True,
         train_fn=_train_painn,
         from_bundle_fn=_from_painn_bundle,

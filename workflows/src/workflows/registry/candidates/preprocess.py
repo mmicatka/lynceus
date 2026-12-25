@@ -7,14 +7,12 @@ from typing import Any
 from hera.workflows import DAG, Parameter, Task, Workflow
 from hera.workflows.models import ValueFrom
 
+from workflows.config.candidates import BatchingConfig
 from workflows.config.core import WorkflowConfigs
 from workflows.config.paths import SamplePaths
 from workflows.config.templates import TemplateName
 from workflows.registry.common.core import (
     ENTRYPOINT_DAG,
-    ITEM_PARAM,
-    SOURCE_INPUT_NAME,
-    SOURCE_PARAM,
     get_template_factory,
     new_workflow,
 )
@@ -38,11 +36,16 @@ PREPROCESS_CANDIDATES_DAG = "preprocess-candidates-dag"
 PREPROCESS_FANOUT_DAG = "preprocess-shards-fanout-dag"
 PREPROCESS_SHARD_DAG = "preprocess-shard-dag"
 
-SOURCES_PARAM = "sources"
 SHARD_FILE_GLOB = "*.parquet"
 
 PREPROCESSED_KEY = "preprocessed"
 SAMPLE_KEY = "sample"
+
+BATCHES_PARAM = "batches"
+BATCH_INPUT_NAME = "batch"
+OUTPUT_INPUT_NAME = "output"
+BATCH_PARAM = "{{inputs.parameters.batch}}"
+OUTPUT_PARAM = "{{inputs.parameters.output}}"
 
 TaskFactory = Callable[..., Task]
 
@@ -55,9 +58,11 @@ def _completed_fields(configs: WorkflowConfigs) -> dict[str, Any]:
     return {SAMPLE_KEY: configs.screen.candidates, PREPROCESSED_KEY: True}
 
 
-def _sources_expression(plan_task: Task) -> str:
-    manifest = f"tasks['{plan_task.name}'].outputs.parameters.{MANIFEST_OUTPUT}"
-    return f"{{{{=toJson(fromJSON({manifest}).sources)}}}}"
+def _batches_expression(plan_task: Task) -> str:
+    return (
+        f"{{{{=jsonpath(tasks['{plan_task.name}'].outputs.parameters"
+        f"['{MANIFEST_OUTPUT}'], '$.batches')}}}}"
+    )
 
 
 def _build_plan(templates: TemplateFactory) -> TaskFactory:
@@ -83,17 +88,28 @@ def _build_verify_manifest(templates: TemplateFactory) -> TaskFactory:
     )
 
 
-def _plan_task(plan: TaskFactory, sample_paths: SamplePaths, when: str) -> Task:
+def _plan_task(
+    plan: TaskFactory,
+    sample_paths: SamplePaths,
+    batching: BatchingConfig,
+    when: str,
+) -> Task:
+    args: dict[str, Any] = {
+        "base_path": sample_paths.mount_path,
+        "input_prefix": sample_paths.raw,
+        "source_glob": SHARD_FILE_GLOB,
+        "output_file": MANIFEST_PATH,
+        "persist_file": sample_paths.preprocessed_manifest,
+        "target_batch_mb": batching.target_batch_mb,
+        "min_batches": batching.min_batches,
+    }
+    if batching.max_batches is not None:
+        args["max_batches"] = batching.max_batches
+
     return plan(
         name="plan-preprocess",
         when=when,
-        arguments={
-            "base_path": sample_paths.mount_path,
-            "input_prefix": sample_paths.raw,
-            "source_glob": SHARD_FILE_GLOB,
-            "output_file": MANIFEST_PATH,
-            "persist_file": sample_paths.preprocessed_manifest,
-        },
+        arguments=args,
     )
 
 
@@ -142,13 +158,18 @@ def _build_preprocess_shard_dag(
     )
 
     with DAG(
-        name=PREPROCESS_SHARD_DAG, inputs=[Parameter(name=SOURCE_INPUT_NAME)]
+        name=PREPROCESS_SHARD_DAG,
+        inputs=[
+            Parameter(name=BATCH_INPUT_NAME),
+            Parameter(name=OUTPUT_INPUT_NAME),
+        ],
     ) as dag:
         preprocess_shard(
             name="preprocess-shard",
             arguments={
                 "base_path": sample_paths.mount_path,
-                "source": SOURCE_PARAM,
+                "batch": BATCH_PARAM,
+                "output_file": OUTPUT_PARAM,
                 "input_prefix": sample_paths.raw,
                 "output_prefix": sample_paths.preprocessed_shards,
                 "manifest_prefix": sample_paths.preprocessed_manifests,
@@ -166,13 +187,16 @@ def _build_fanout_dag(
 
     with DAG(
         name=PREPROCESS_FANOUT_DAG,
-        inputs=[Parameter(name=SOURCES_PARAM)],
+        inputs=[Parameter(name=BATCHES_PARAM)],
     ) as dag:
         Task(
             name="preprocess-shards",
             template=preprocess_shard_dag,
-            with_param=f"{{{{inputs.parameters.{SOURCES_PARAM}}}}}",
-            arguments={SOURCE_INPUT_NAME: ITEM_PARAM},
+            with_param=f"{{{{inputs.parameters.{BATCHES_PARAM}}}}}",
+            arguments={
+                BATCH_INPUT_NAME: "{{item.inputs}}",
+                OUTPUT_INPUT_NAME: "{{item.output}}",
+            },
         )
 
     return dag
@@ -183,6 +207,7 @@ def build_preprocess_candidates_dag(
     configs: WorkflowConfigs,
 ) -> DAG:
     sample_paths = _sample_paths(configs)
+    batching = configs.candidates.preprocess_batching
 
     with DAG(name=PREPROCESS_CANDIDATES_DAG) as dag:
         verify_manifest = _build_verify_manifest(templates)
@@ -194,13 +219,13 @@ def build_preprocess_candidates_dag(
         check_task = _check_manifest_task(verify_manifest, sample_paths, configs)
         preprocess_gate = when_unmatched(check_task)
 
-        plan_task = _plan_task(plan, sample_paths, preprocess_gate)
+        plan_task = _plan_task(plan, sample_paths, batching, preprocess_gate)
 
         fanout_dag = _build_fanout_dag(templates, sample_paths)
         fanout_task = fanout_dag(
             name="preprocess-shards-fanout",
             when=preprocess_gate,
-            arguments={SOURCES_PARAM: _sources_expression(plan_task)},
+            arguments={BATCHES_PARAM: _batches_expression(plan_task)},
         )
         write_task = _update_manifest_task(
             update_manifest, sample_paths, configs, preprocess_gate

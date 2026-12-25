@@ -151,27 +151,18 @@ def collate_conformers(
 
 
 def load_conformer_dataset(
-    preprocessed_paths: list[str],
+    feature_paths: list[str],
     labels_paths: list[str],
     threshold: float,
     target_type: TargetType,
     config: PaiNNConfig,
-    feature_paths: list[str] | None = None,
 ) -> tuple[ConformerDataset, pl.Series]:
     lf_conf = (
-        pl.scan_parquet(preprocessed_paths)
+        pl.scan_parquet(feature_paths)
+        .filter(pl.all_horizontal(pl.col("^.*_valid$")))
         .select(["id", CONFORMERS_COLUMN])
         .unique(subset=["id"], keep="first")
     )
-
-    if feature_paths:
-        lf_valid = (
-            pl.scan_parquet(feature_paths)
-            .filter(pl.all_horizontal(pl.col("^.*_valid$")))
-            .select(["id"])
-            .unique(subset=["id"], keep="first")
-        )
-        lf_conf = lf_conf.join(lf_valid, on="id", how="inner")
 
     lf_labels = (
         pl.scan_parquet(labels_paths)

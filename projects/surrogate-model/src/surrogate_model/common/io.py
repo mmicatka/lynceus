@@ -105,46 +105,10 @@ def stream_tables(
     return rechunk(stream_batches(files, columns, batch_size), batch_size)
 
 
-def aligned_chunks(
+def write_selection(
     featurized_files: list[str],
-    preprocessed_files: list[str],
-    id_column: str,
-    batch_size: int,
-) -> Iterator[tuple[pa.Table, pa.Table]]:
-    featurized = stream_tables(featurized_files, None, batch_size)
-    preprocessed = stream_tables(
-        preprocessed_files, [id_column, CONFORMERS_COLUMN], batch_size
-    )
-    for featurized_chunk, preprocessed_chunk in zip(
-        featurized, preprocessed, strict=True
-    ):
-        if featurized_chunk.num_rows != preprocessed_chunk.num_rows:
-            raise ValueError("featurized and preprocessed chunks differ in row count")
-        yield featurized_chunk, preprocessed_chunk
-
-
-def select_aligned(
-    featurized: pa.Table,
-    preprocessed: pa.Table,
-    local_positions: np.ndarray,
-    id_column: str,
-) -> pa.Table:
-    indices = pa.array(local_positions, type=pa.int64())
-    selected_featurized = featurized.take(indices)
-    selected_preprocessed = preprocessed.take(indices)
-    if not selected_featurized[id_column].equals(selected_preprocessed[id_column]):
-        raise ValueError(f"Misaligned inputs: '{id_column}' differs between sides")
-    return selected_featurized.append_column(
-        CONFORMERS_COLUMN, selected_preprocessed[CONFORMERS_COLUMN]
-    )
-
-
-def write_aligned_selection(
-    featurized_files: list[str],
-    preprocessed_files: list[str],
     positions: np.ndarray,
     output_file: str,
-    id_column: str,
     batch_size: int,
     extra_columns: dict[str, np.ndarray] | None = None,
 ) -> None:
@@ -153,14 +117,11 @@ def write_aligned_selection(
     writer: pq.ParquetWriter | None = None
     offset = 0
     try:
-        for featurized, preprocessed in aligned_chunks(
-            featurized_files, preprocessed_files, id_column, batch_size
-        ):
+        for featurized in stream_tables(featurized_files, None, batch_size):
             end = offset + featurized.num_rows
             lo, hi = np.searchsorted(positions, [offset, end])
-            selected = select_aligned(
-                featurized, preprocessed, positions[lo:hi] - offset, id_column
-            )
+            indices = pa.array(positions[lo:hi] - offset, type=pa.int64())
+            selected = featurized.take(indices)
             for name, values in extra.items():
                 selected = selected.append_column(name, pa.array(values[lo:hi]))
             if writer is None:

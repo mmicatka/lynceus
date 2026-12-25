@@ -18,7 +18,7 @@ from surrogate_model.common.io import (
     load_surrogate,
     resolve_parquet_files,
     verify_written,
-    write_aligned_selection,
+    write_selection,
 )
 from surrogate_model.common.manifest import input_manifest, is_up_to_date
 from surrogate_model.common.model import SurrogateModel
@@ -81,12 +81,11 @@ def _expected_state(params: SelectionParams, model: SurrogateModel | None) -> di
 
 def _manifest_sources(
     featurized_files: list[str],
-    preprocessed_files: list[str],
     exclude_files: list[str],
     model_path: str | None,
 ) -> list[str]:
     model_files = [] if model_path is None else [model_path]
-    return [*featurized_files, *preprocessed_files, *exclude_files, *model_files]
+    return [*featurized_files, *exclude_files, *model_files]
 
 
 def _aligned_row_count(
@@ -104,14 +103,12 @@ def _aligned_row_count(
 
 def _stage_and_write(
     featurized_files: list[str],
-    preprocessed_files: list[str],
     output_path: Path,
     select: Callable[..., Selection],
     params: SelectionParams,
     scratch_dir: str | None,
 ) -> Selection:
-    all_inputs = [Path(f) for f in (*featurized_files, *preprocessed_files)]
-    split_idx = len(featurized_files)
+    all_inputs = [Path(f) for f in featurized_files]
 
     with staged_io(
         all_inputs,
@@ -119,17 +116,14 @@ def _stage_and_write(
         transfers=STAGED_IO_TRANSFERS,
         scratch_dir=scratch_dir,
     ) as (local_inputs, local_output):
-        local_featurized = [str(p) for p in local_inputs[:split_idx]]
-        local_preprocessed = [str(p) for p in local_inputs[split_idx:]]
+        local_featurized = [str(p) for p in local_inputs]
         local_file = local_output / output_path.name
 
         selection = select(featurized_files=local_featurized)
-        write_aligned_selection(
+        write_selection(
             featurized_files=local_featurized,
-            preprocessed_files=local_preprocessed,
             positions=selection.positions,
             output_file=str(local_file),
-            id_column=params.id_column,
             batch_size=params.batch_size,
         )
         verify_written(str(local_file), len(selection.positions))
@@ -168,13 +162,6 @@ def _warn_shortfalls(
     required=True,
     type=str,
     help="Featurized parquet file, glob pattern, or folder of parquet files.",
-)
-@click.option(
-    "--preprocessed-input",
-    "preprocessed_input",
-    required=True,
-    type=str,
-    help="Conformer parquet file, glob pattern, or folder of parquet files.",
 )
 @click.option(
     "--output",
@@ -270,7 +257,6 @@ def _warn_shortfalls(
 def sample_candidates(
     source_root: Path,
     featurized_input: str,
-    preprocessed_input: str,
     output_path: str,
     num_top: int,
     num_uncertain: int,
@@ -293,7 +279,7 @@ def sample_candidates(
         uncertain_min_quantile,
         uncertain_max_quantile,
     )
-    click.echo(f"Sampling from {featurized_input} and {preprocessed_input}...")
+    click.echo(f"Sampling from {featurized_input}...")
 
     identifier = Path(output_path).stem
     feature_cols = list(features)
@@ -311,13 +297,10 @@ def sample_candidates(
     )
 
     featurized_files = resolve_parquet_files(featurized_input)
-    preprocessed_files = resolve_parquet_files(preprocessed_input)
     exclude_files = exclusion_files(exclude_inputs, output_path)
 
     manifest = input_manifest(
-        _manifest_sources(
-            featurized_files, preprocessed_files, exclude_files, model_path
-        ),
+        _manifest_sources(featurized_files, exclude_files, model_path),
         output_path,
         source_root,
         _expected_state(params, model),
@@ -328,7 +311,7 @@ def sample_candidates(
         click.echo("Done!")
         return
 
-    total_rows = _aligned_row_count(featurized_files, preprocessed_files)
+    total_rows = count_rows(featurized_files)
 
     start_time = time.perf_counter()
 
@@ -354,7 +337,6 @@ def sample_candidates(
         select_positions,
         model=model,
         featurized_files=featurized_files,
-        preprocessed_files=preprocessed_files,
         excluded_ids=excluded_ids,
         total_rows=total_rows,
         params=params,
@@ -362,7 +344,6 @@ def sample_candidates(
 
     selection = _stage_and_write(
         featurized_files,
-        preprocessed_files,
         Path(output_path),
         select,
         params,

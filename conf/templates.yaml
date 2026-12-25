@@ -1,24 +1,21 @@
 ---
 x-defs:
   images:
-    candidates_cpu: &candidates_cpu_image
-      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-cpu
-      image_pull_policy: "IfNotPresent"
-    candidates_gpu: &candidates_gpu_image
-      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0-gpu
-      image_pull_policy: "IfNotPresent"
+    candidates: &candidates_image
+      reference: registry.nebula.lan:5000/lynceus/candidates:0.1.0
+      image_pull_policy: "Always"
     targets: &targets_image
       reference: registry.nebula.lan:5000/lynceus/targets:0.1.0
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     surrogate_cpu: &surrogate_cpu_image
       reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-cpu
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     surrogate_gpu: &surrogate_gpu_image
       reference: registry.nebula.lan:5000/lynceus/surrogate-model:0.1.0-gpu
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
     docking: &docking_image
       reference: registry.nebula.lan:5000/lynceus/lynceus-dock:0.1.0
-      image_pull_policy: "IfNotPresent"
+      image_pull_policy: "Always"
 
   resources:
     low_cpu: &low_cpu
@@ -36,6 +33,11 @@ x-defs:
         cpu: "4"
         memory: 4Gi
       limits: *med_cpu_res
+    med_cpu_low_ram: &med_cpu_low_ram
+      requests: &med_cpu_res_low_ram
+        cpu: "4"
+        memory: 2Gi
+      limits: *med_cpu_res_low_ram
     med_cpu_high_ram: &med_cpu_high_ram
       requests: &med_cpu_high_ram_res
         cpu: "4"
@@ -52,18 +54,11 @@ x-defs:
         memory: 28Gi
       limits: *high_cpu_high_ram_res
 
-    gpu_12c_12g_1gpu: &gpu_12c_12g_1gpu
-      requests: &gpu_12c_12g_1gpu_res
-        cpu: "12"
-        memory: 12Gi
-      limits: *gpu_12c_12g_1gpu_res
-      gpu: 1
-
-    gpu_4c_8g_1gpu: &gpu_4c_8g_1gpu
-      requests: &gpu_4c_8g_1gpu_res
-        cpu: "4"
+    gpu_8c_8g_1gpu: &gpu_8c_8g_1gpu
+      requests: &gpu_8c_8g_1gpu_res
+        cpu: "8"
         memory: 8Gi
-      limits: *gpu_4c_8g_1gpu_res
+      limits: *gpu_8c_8g_1gpu_res
       gpu: 1
 
     scratch_50gb: &scratch_50gb
@@ -96,68 +91,67 @@ templates:
   ##### Candidates #####
   plan_shard_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_shard_layout:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_load_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   shard_candidates:
     resources: *med_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
     scratch: *scratch_50gb
 
   merge_shards:
     resources: *med_cpu_high_ram
-    image: *candidates_cpu_image
+    image: *candidates_image
     scratch: *scratch_50gb
 
   subsample_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   plan_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_preprocess_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   preprocess_candidate_shard:
-    resources: *med_cpu
-    image: *candidates_cpu_image
+    resources: *med_cpu_low_ram
+    image: *candidates_image
     scratch: *scratch_50gb
 
   plan_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   verify_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   update_manifest_featurize_candidates:
     resources: *low_cpu
-    image: *candidates_cpu_image
+    image: *candidates_image
 
   featurize_candidate_shard:
-    image: *candidates_gpu_image
+    image: *candidates_image
+    resources: *med_cpu
     scratch: *scratch_50gb
-    resources: *gpu_12c_12g_1gpu
-    <<: *gpu_runtime
 
   ##### Targets #####
   download_pdbs:
@@ -205,18 +199,18 @@ templates:
 
   surrogate_stage_2_sample:
     image: *surrogate_gpu_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb
 
   surrogate_stage_2_train:
     image: *surrogate_gpu_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb
 
   run_docking:
     image: *docking_image
-    resources: *gpu_4c_8g_1gpu
+    resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
     scratch: *scratch_10gb

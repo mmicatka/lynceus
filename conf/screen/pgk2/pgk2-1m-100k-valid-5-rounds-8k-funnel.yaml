@@ -31,7 +31,6 @@ filter:
         - topological_torsion
         - usrcat
         - whim
-        - conformer_3d
       random_seed: 1000
       samples_per_round: 4096
       num_rounds: 5

@@ -14,8 +14,7 @@ from lynceus_core.manifest.common import (
 
 SourceEntry = dict[str, Any]
 
-featurized_KEY = "featurized"
-preprocessed_KEY = "preprocessed"
+FEATURIZED_KEY = "featurized"
 MODELS_KEY = "models"
 
 
@@ -78,11 +77,6 @@ def _persist_source_files(files: list[SourceEntry], persist_file: Path) -> None:
     help="Glob, relative to --source-root, selecting the featurized files.",
 )
 @click.option(
-    "--preprocessed-glob",
-    required=True,
-    help="Glob, relative to --source-root, selecting the conformer files.",
-)
-@click.option(
     "--model-file",
     default=None,
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
@@ -104,29 +98,23 @@ def _persist_source_files(files: list[SourceEntry], persist_file: Path) -> None:
 def plan_surrogate_sample(
     source_root: Path,
     featurized_glob: str,
-    preprocessed_glob: str,
     model_file: Path | None,
     output_file: Path,
     persist_file: Path,
 ) -> None:
-    featurized = _require_files(source_root, featurized_glob, featurized_KEY)
-    preprocessed = _require_files(source_root, preprocessed_glob, preprocessed_KEY)
+    featurized = _require_files(source_root, featurized_glob, FEATURIZED_KEY)
     models = _describe_model(model_file, source_root)
 
     feature_names = _extract_names(featurized)
-    conformer_names = _extract_names(preprocessed)
-    _check_aligned(feature_names, conformer_names)
 
-    _persist_source_files([*featurized, *preprocessed, *models], persist_file)
+    _persist_source_files([*featurized, *models], persist_file)
     _write_plan(
         {
-            featurized_KEY: feature_names,
-            preprocessed_KEY: conformer_names,
+            FEATURIZED_KEY: feature_names,
             MODELS_KEY: _extract_names(models),
         },
         output_file,
     )
     click.echo(
-        f"Planned {len(featurized)} feature, {len(preprocessed)} conformer "
-        f"and {len(models)} model files for sampling"
+        f"Planned {len(featurized)} feature and {len(models)} model files for sampling"
     )

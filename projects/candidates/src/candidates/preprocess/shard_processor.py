@@ -1,3 +1,6 @@
+# projects/candidates/src/candidates/preprocess/shard_processor.py
+
+
 import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -109,27 +112,48 @@ def _generate_table_conformers(
 
 
 def _write_conformer_file(
-    input_path: str,
+    input_paths: list[str],
     output_file: Path,
     num_workers: int,
     config: ConformerConfig,
 ) -> None:
+    writer: pq.ParquetWriter | None = None
+    schema: pa.Schema | None = None
+    total_rows = 0
+
     with ProcessPoolExecutor(
         max_workers=num_workers,
         mp_context=mp.get_context("forkserver"),
         initializer=_init_worker,
         initargs=(config,),
     ) as executor:
-        table = pq.read_table(input_path)
-        schema = _output_schema(table.schema)
-        output_table = _generate_table_conformers(executor, table)
+        try:
+            for input_path in input_paths:
+                table = pq.read_table(input_path)
+                if schema is None:
+                    schema = _output_schema(table.schema)
+                    writer = pq.ParquetWriter(output_file, schema)
 
-    pq.write_table(output_table.cast(schema), output_file)
-    logger.info("Processed shard", total_rows=table.num_rows)
+                output_table = _generate_table_conformers(executor, table)
+                assert writer is not None
+                writer.write_table(output_table.cast(schema))
+                total_rows += table.num_rows
+
+                logger.info(
+                    "Processed input file",
+                    input_path=input_path,
+                    rows=table.num_rows,
+                    processed_total=total_rows,
+                )
+        finally:
+            if writer is not None:
+                writer.close()
+
+    logger.info("Processed batch", input_count=len(input_paths), total_rows=total_rows)
 
 
 def process_conformer_shard(
-    input_path: str,
+    input_paths: list[str],
     output_path: Path,
     num_workers: int,
     scratch_dir: str | None,
@@ -141,7 +165,7 @@ def process_conformer_shard(
         scratch_dir=scratch_dir,
     ) as local_output:
         _write_conformer_file(
-            input_path,
+            input_paths,
             local_output / output_path.name,
             num_workers,
             config,

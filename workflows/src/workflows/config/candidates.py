@@ -20,7 +20,6 @@ from workflows.config.storage import BasedPrefixGroup, PrefixGroup
 class CandidateFeature(StrEnum):
     ATOM_PAIR = "atom_pair"
     AUTOCORR = "autocorr"
-    CONFORMER_3D = "conformer_3d"
     DESCRIPTORS = "descriptors"
     ECFP = "ecfp"
     FUNCTIONAL_GROUPS = "functional_groups"
@@ -69,6 +68,12 @@ class ShardingConfig(StrictModel):
     num_shards: PositiveInt
 
 
+class BatchingConfig(StrictModel):
+    target_batch_mb: PositiveInt
+    min_batches: PositiveInt = 1
+    max_batches: PositiveInt | None = None
+
+
 class CandidatePoolConfig(StrictModel):
     storage: PoolStorage
     sharding: ShardingConfig
@@ -112,22 +117,23 @@ class CandidateSampleConfig(StrictModel):
 
 
 class CandidatesStorage(BasedPrefixGroup):
-    checkpoint: StoragePrefix | None = None
+    pass
 
 
 class CandidatesConfig(StrictModel):
     storage: CandidatesStorage
     candidate_pool: CandidatePoolConfig
+    preprocess_batching: BatchingConfig = Field(
+        default_factory=lambda: BatchingConfig(target_batch_mb=64)
+    )
+    featurize_batching: BatchingConfig = Field(
+        default_factory=lambda: BatchingConfig(target_batch_mb=256)
+    )
     samples: Mapping[ConfigSlug, CandidateSampleConfig]
 
     @property
     def root(self) -> PurePosixPath:
         return PurePosixPath(self.storage.base)
-
-    def checkpoint_prefix(self) -> PurePosixPath | None:
-        if self.storage.checkpoint is None:
-            return None
-        return self.root / self.storage.checkpoint
 
     def sample_root(self, name: str) -> PurePosixPath:
         if name not in self.samples:

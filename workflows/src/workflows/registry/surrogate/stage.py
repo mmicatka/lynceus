@@ -66,7 +66,6 @@ class StagePlan:
     stage_config: StageConfig
     layout: StageLayout
     featurized_shards: str | None = None
-    preprocessed_shards: str | None = None
     survivor_spec: SampleSpec | None = None
 
 
@@ -306,7 +305,6 @@ def build_stage_plan(
     stage_config: StageConfig,
     *,
     featurized_shards: str | None = None,
-    preprocessed_shards: str | None = None,
     emit_survivors: bool = False,
 ) -> StagePlan:
     site_layout = SiteLayout(paths=configs.paths)
@@ -318,7 +316,6 @@ def build_stage_plan(
         stage_config=stage_config,
         layout=layout,
         featurized_shards=featurized_shards,
-        preprocessed_shards=preprocessed_shards,
         survivor_spec=survivor_spec,
     )
 
@@ -360,7 +357,6 @@ def build_surrogate_stage_site_dag(
             plan.layout,
             spec,
             featurized_shards=plan.featurized_shards,
-            preprocessed_shards=plan.preprocessed_shards,
         )
         for spec in specs
     }
