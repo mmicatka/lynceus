@@ -616,8 +616,6 @@
 
 
 
-
-
     <li class="md-nav__item md-nav__item--section md-nav__item--nested">
 
 
@@ -668,33 +666,6 @@
 
 
 
-    <li class="md-nav__item">
-      <a href="../../results/candidates/" class="md-nav__link">
-
-
-
-  <span class="md-ellipsis">
-
-
-  Candidates
-
-
-  </span>
-
-
-
-      </a>
-    </li>
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -710,10 +681,10 @@
 
 
 
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
 
 
-          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
 
 
 
@@ -731,8 +702,8 @@
           </label>
 
 
-          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
-            <label class="md-nav__title" for="__nav_4_3">
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_4_2">
               <span class="md-nav__icon md-icon"></span>
 
 
@@ -996,7 +967,7 @@
 <h1 id="candidates">Candidates<a class="headerlink" href="#candidates" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>Candidates are the compounds screened against each binding site. This page covers how a candidate library is loaded and prepared before it reaches the screening funnel. Lynceus is built to handle libraries of up to roughly a billion compounds, such as ZINC22, so every stage is designed to run in parallel over partitions of the library rather than over the library as a whole.</p>
-<p>The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the <a href="../surrogate/">screening funnel</a>.</p>
+<p>The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the <a href="../screening/">screening funnel</a>.</p>
 <h2 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
   Source[("Source Library&lt;br&gt;(.smi.gz files)")]:::input
@@ -1073,7 +1044,7 @@
 </tbody>
 </table>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
-<p>Preprocessed candidates are sampled to train the surrogate models for each binding site, and the trained surrogates are then applied to the full library. See <a href="../surrogate/">Screening Funnel</a> for details.</p>
+<p>Preprocessed candidates are sampled to train the surrogate models for each binding site, and the trained surrogates are then applied to the full library. See <a href="../screening/">Screening Funnel</a> for details.</p>
 
 
 
