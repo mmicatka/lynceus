@@ -667,6 +667,45 @@
     </span>
   </a>
 
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#run-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run Setup
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#screening-funnel-stages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Screening Funnel Stages
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#model-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Model Parameters
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
+
 </li>
 
         <li class="md-nav__item">
@@ -677,6 +716,34 @@
       </span>
     </span>
   </a>
+
+    <nav class="md-nav" aria-label="Results">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#bedroc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        BEDROC
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#recall-actives-caught" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Recall (Actives Caught)
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
 
 </li>
 
@@ -766,6 +833,45 @@
     </span>
   </a>
 
+    <nav class="md-nav" aria-label="Configuration">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#run-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run Setup
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#screening-funnel-stages" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Screening Funnel Stages
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#model-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Model Parameters
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
+
 </li>
 
         <li class="md-nav__item">
@@ -776,6 +882,34 @@
       </span>
     </span>
   </a>
+
+    <nav class="md-nav" aria-label="Results">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#bedroc" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        BEDROC
+      </span>
+    </span>
+  </a>
+
+</li>
+
+          <li class="md-nav__item">
+  <a href="#recall-actives-caught" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Recall (Actives Caught)
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
 
 </li>
 
@@ -888,11 +1022,187 @@
 
 <h1 id="pgk2-single">PGK2 Single<a class="headerlink" href="#pgk2-single" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Placeholder</p>
+<p>This run (<code>pgk2-1m-100k-valid-5-rounds-8k-funnel</code>) evaluates the two-stage <a href="../../../architecture/screening/">screening funnel</a> against a single PGK2 structure (<code>6IIU</code>) using a 1M uniform subsample of ZINC22.</p>
+<p>Each stage runs 5 active learning rounds at 4,096 samples per round against a locked 100,000-compound validation set, with Stage 1 (LightGBM) passing the top 25% (<code>survivor_fraction: 0.25</code>) to Stage 2 (PaiNN).</p>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
-<p>Placeholder</p>
+<h3 id="run-setup">Run Setup<a class="headerlink" href="#run-setup" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Parameter</th>
+<th style="text-align: left;">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Target ensemble</strong></td>
+<td style="text-align: left;"><code>PGK2_Single</code> (PDB <code>6IIU</code>, weight <code>1.0</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Min pocket score</strong></td>
+<td style="text-align: left;"><code>10.0</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Candidates</strong></td>
+<td style="text-align: left;">ZINC22 uniform subsample (<code>1,000,000</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Validation set</strong></td>
+<td style="text-align: left;"><code>100,000</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Survivor fraction</strong></td>
+<td style="text-align: left;"><code>0.25</code> (Stage 1 → Stage 2)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="screening-funnel-stages">Screening Funnel Stages<a class="headerlink" href="#screening-funnel-stages" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Setting</th>
+<th style="text-align: left;">Stage 1 (LightGBM)</th>
+<th style="text-align: left;">Stage 2 (PaiNN)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Task</strong></td>
+<td style="text-align: left;"><code>binary</code></td>
+<td style="text-align: left;"><code>regression</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Active percentile</strong></td>
+<td style="text-align: left;"><code>1.0%</code></td>
+<td style="text-align: left;"><code>0.1%</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Rounds × samples</strong></td>
+<td style="text-align: left;"><code>5 × 4,096</code></td>
+<td style="text-align: left;"><code>5 × 4,096</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Sampling mix</strong></td>
+<td style="text-align: left;">50% top, 45% uncertain, 5% random</td>
+<td style="text-align: left;">50% top, 45% uncertain, 5% random</td>
+</tr>
+</tbody>
+</table>
+<h3 id="model-parameters">Model Parameters<a class="headerlink" href="#model-parameters" title="Permanent link">&para;</a></h3>
+<p><strong>Stage 1 — LightGBM</strong></p>
+<ul>
+<li><strong>Features:</strong> <code>atom_pair</code>, <code>autocorr</code>, <code>descriptors</code>, <code>ecfp</code>, <code>functional_groups</code>, <code>morse</code>, <code>rdf</code>, <code>topological_torsion</code>, <code>usrcat</code>, <code>whim</code></li>
+<li><strong>Hyperparameters:</strong> <code>num_leaves=200</code> · <code>n_estimators=750</code> · <code>learning_rate=0.1</code></li>
+</ul>
+<p><strong>Stage 2 — PaiNN</strong></p>
+<ul>
+<li><strong>Architecture:</strong> <code>hidden_dim=128</code> · <code>num_layers=4</code> · <code>num_rbf=20</code> · <code>cutoff=5.0</code></li>
+<li><strong>Training:</strong> <code>lr=0.001</code> · <code>max_epochs=40</code> · <code>batch_size=128</code> · <code>single_conformer=true</code></li>
+</ul>
 <h2 id="results">Results<a class="headerlink" href="#results" title="Permanent link">&para;</a></h2>
-<p><img alt="Bedroc" src=".././assets/pgk2_single/bedroc.png" /></p>
+<h3 id="bedroc">BEDROC<a class="headerlink" href="#bedroc" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Actives</th>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: right;">α = 8.0</th>
+<th style="text-align: right;">α = 20.0</th>
+<th style="text-align: right;">α = 80.5</th>
+<th style="text-align: right;">α = 160.9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Top 1%</strong> (996)</td>
+<td style="text-align: left;">Stage 1 (LightGBM)</td>
+<td style="text-align: right;">0.840</td>
+<td style="text-align: right;">0.713</td>
+<td style="text-align: right;">0.518</td>
+<td style="text-align: right;">0.474</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Stage 2 (PaiNN)</td>
+<td style="text-align: right;"><strong>0.919</strong></td>
+<td style="text-align: right;"><strong>0.858</strong></td>
+<td style="text-align: right;"><strong>0.757</strong></td>
+<td style="text-align: right;"><strong>0.750</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Top 0.1%</strong> (100)</td>
+<td style="text-align: left;">Stage 1 (LightGBM)</td>
+<td style="text-align: right;">0.920</td>
+<td style="text-align: right;">0.835</td>
+<td style="text-align: right;">0.629</td>
+<td style="text-align: right;">0.514</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Stage 2 (PaiNN)</td>
+<td style="text-align: right;"><strong>0.980</strong></td>
+<td style="text-align: right;"><strong>0.953</strong></td>
+<td style="text-align: right;"><strong>0.859</strong></td>
+<td style="text-align: right;"><strong>0.780</strong></td>
+</tr>
+</tbody>
+</table>
+<p><img alt="BEDROC Top 1%" src=".././assets/pgk2_single/1m/bedroc_top1.png" /></p>
+<p><img alt="BEDROC Top 0.1%" src=".././assets/pgk2_single/1m/bedroc_top01.png" /></p>
+<h3 id="recall-actives-caught">Recall (Actives Caught)<a class="headerlink" href="#recall-actives-caught" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Actives</th>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: right;">Top 0.1%</th>
+<th style="text-align: right;">Top 1%</th>
+<th style="text-align: right;">Top 5%</th>
+<th style="text-align: right;">Top 10%</th>
+<th style="text-align: right;">Top 25%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Top 1%</strong> (996)</td>
+<td style="text-align: left;">Stage 1 (LightGBM)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">37.3% (372)</td>
+<td style="text-align: right;">79.4% (791)</td>
+<td style="text-align: right;">92.7% (923)</td>
+<td style="text-align: right;">99.4% (990)</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Stage 2 (PaiNN)</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;"><strong>60.3%</strong> (601)</td>
+<td style="text-align: right;"><strong>91.1%</strong> (907)</td>
+<td style="text-align: right;"><strong>96.8%</strong> (964)</td>
+<td style="text-align: right;">98.6% (982)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Top 0.1%</strong> (100)</td>
+<td style="text-align: left;">Stage 1 (LightGBM)</td>
+<td style="text-align: right;">21.0% (21)</td>
+<td style="text-align: right;">66.0% (66)</td>
+<td style="text-align: right;">94.0% (94)</td>
+<td style="text-align: right;">99.0% (99)</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">Stage 2 (PaiNN)</td>
+<td style="text-align: right;"><strong>39.0%</strong> (39)</td>
+<td style="text-align: right;"><strong>94.0%</strong> (94)</td>
+<td style="text-align: right;"><strong>100%</strong> (100)</td>
+<td style="text-align: right;"><strong>100%</strong> (100)</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Recall Top 1%" src=".././assets/pgk2_single/1m/recall_top1.png" /></p>
+<p><img alt="Recall Top 0.1%" src=".././assets/pgk2_single/1m/recall_top01.png" /></p>
 
 
 
