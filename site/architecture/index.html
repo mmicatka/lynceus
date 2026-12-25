@@ -408,14 +408,14 @@
 
 
     <li class="md-nav__item">
-      <a href="./surrogate/" class="md-nav__link">
+      <a href="./screening/" class="md-nav__link">
 
 
 
   <span class="md-ellipsis">
 
 
-  Surrogate Model
+  Screening Funnel
 
 
   </span>
@@ -816,48 +816,80 @@
 <h1 id="high-level-architecture">High-Level Architecture<a class="headerlink" href="#high-level-architecture" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
 <p>Lynceus is orchestrated with <a href="https://argoproj.github.io/workflows/">Argo Workflows</a> running on Kubernetes.</p>
-<p>A single run carries one target ensemble. Binding sites are detected on every ensemble member and consolidated into a distinct set of physical binding sites. From that point on, each binding site gets its own independent surrogate model, trained against the shared candidate library.</p>
-<p>This page shows how the stages fit together. Candidate preparation and surrogate modeling are covered in detail on their own pages.</p>
+<p>A single run carries one target ensemble. Binding sites are detected on every ensemble member in parallel and consolidated into a distinct set of physical binding sites. Meanwhile, raw candidate molecules are preprocessed into 3D structures and tabular features. From that point on, each binding site runs its own independent <strong>two-stage screening funnel</strong> against the shared candidate library:</p>
+<ol>
+<li><strong>Stage 1 (LightGBM):</strong> Fast tabular surrogate active learning to screen the full candidate pool and emit filtered survivors.</li>
+<li><strong>Stage 2 (PaiNN):</strong> High-fidelity 3D equivariant surrogate active learning to refine the Stage 1 survivors.</li>
+</ol>
+<p>This page shows how the stages fit together. Candidate preparation and the screening funnel are covered in detail on their own pages.</p>
 <h2 id="high-level-workflow">High-Level Workflow<a class="headerlink" href="#high-level-workflow" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
-  Candidates[("Candidates")]
-
-  subgraph Target["Target"]
-    ProteinEnsemble["Protein Ensemble"]
-
-    ProteinEnsemble --&gt; Member1["Ensemble Member 1"]
-    ProteinEnsemble --&gt; Member2["Ensemble Member 2"]
-    ProteinEnsemble --&gt; MemberN["Ensemble Member N"]
-
-    Member1 --&gt; BindingSites["Binding Sites"]
-    Member2 --&gt; BindingSites
-    MemberN --&gt; BindingSites
+  subgraph CandidatePrep["Candidate Preparation"]
+    direction TB
+    RawCandidates[("Raw Candidates")]:::input
+    Candidates[("Preprocessed Candidates&lt;br&gt;(3D data + tabular features)")]:::data
+    RawCandidates --&gt;|"preprocess"| Candidates
   end
 
-  subgraph SurrogateModel1["Surrogate Model 1"]
-    BindingSites --&gt; BindingSite1["Binding Site 1"]
-    BindingSite1 --&gt; TrainSurrogate1["Train Surrogate"]
-    Candidates --&gt; TrainSurrogate1
-    TrainSurrogate1 --&gt; Surrogate1["Surrogate 1"]
+  subgraph Target["Target Ensemble"]
+    direction TB
+    ProteinEnsemble["Protein Ensemble"]:::input
+
+    subgraph Members["Parallel Site Detection"]
+      direction LR
+      Member1["Ensemble Member 1"]:::step
+      Member2["Ensemble Member 2"]:::step
+      MemberN["Ensemble Member N"]:::step
+    end
+
+    BindingSites["Consolidated&lt;br&gt;Binding Sites"]:::data
+
+    ProteinEnsemble --&gt; Members
+    Members --&gt; BindingSites
   end
 
-  subgraph SurrogateModel2["Surrogate Model 2"]
-    BindingSites --&gt; BindingSite2["Binding Site 2"]
-    BindingSite2 --&gt; TrainSurrogate2["Train Surrogate"]
-    Candidates --&gt; TrainSurrogate2
-    TrainSurrogate2 --&gt; Surrogate2["Surrogate 2"]
+  subgraph PerSiteFunnels["Parallel Per-Site Screening Funnels"]
+    direction LR
+    Funnel1["Site 1"]:::step
+    Funnel2["Site 2"]:::step
+
+    subgraph FunnelN["Site N"]
+      direction TB
+      BindingSiteN["Binding Site N"]:::input
+      ValN[("Validation Set N&lt;br&gt;(locked)")]:::data
+      S1_N["Stage 1: LightGBM"]:::stage
+      S2_N["Stage 2: PaiNN"]:::stage
+
+      BindingSiteN --&gt; ValN
+      BindingSiteN --&gt; S1_N
+      S1_N --&gt;|"survivors"| S2_N
+      ValN -. "eval" .-&gt; S1_N
+      ValN -. "eval" .-&gt; S2_N
+    end
   end
 
-  subgraph SurrogateModelN["Surrogate Model N"]
-    BindingSites --&gt; BindingSiteN["Binding Site N"]
-    BindingSiteN --&gt; TrainSurrogateN["Train Surrogate"]
-    Candidates --&gt; TrainSurrogateN
-    TrainSurrogateN --&gt; SurrogateN["Surrogate N"]
-  end</code></pre>
+  BindingSites --&gt; Funnel1
+  BindingSites --&gt; Funnel2
+  BindingSites --&gt; BindingSiteN
+  Candidates --&gt; Funnel1
+  Candidates --&gt; Funnel2
+  Candidates --&gt; ValN
+  Candidates --&gt; S1_N
+
+  classDef data fill:#38bdf824,stroke:#0284c7,stroke-width:1.5px
+  classDef input fill:#94a3b824,stroke:#64748b,stroke-width:1.5px
+  classDef step fill:#94a3b810,stroke:#94a3b8,stroke-width:1px
+  classDef stage fill:#3b82f62e,stroke:#3b82ce,stroke-width:2px
+
+  style CandidatePrep fill:#94a3b80d,stroke:#64748b,stroke-width:1.5px
+  style Target fill:#94a3b80d,stroke:#64748b,stroke-width:1.5px
+  style Members fill:none,stroke:#94a3b8,stroke-dasharray:4 4
+  style PerSiteFunnels fill:none,stroke:#94a3b8,stroke-dasharray:4 4
+  style FunnelN fill:#3b82f610,stroke:#3b82ce,stroke-width:1.5px</code></pre>
 <h2 id="further-reading">Further Reading<a class="headerlink" href="#further-reading" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="candidates/">Candidates</a>: how candidate libraries are retrieved, preprocessed, repartitioned, and filtered before screening.</li>
-<li><a href="surrogate/">Surrogate Model</a>: how each per-site surrogate is trained, and how it is used to filter the full library before docking.</li>
+<li><a href="screening/">Screening Funnel</a>: how each per-site funnel locks its validation set, runs Stage 1 (LightGBM) and Stage 2 (PaiNN) active learning, and handles manifest-based idempotency.</li>
 </ul>
 
 

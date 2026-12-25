@@ -14,7 +14,7 @@
         <meta name="author" content="Mike Micatka">
 
 
-        <link rel="canonical" href="https://mmicatka.github.io/lynceus/architecture/surrogate/">
+        <link rel="canonical" href="https://mmicatka.github.io/lynceus/architecture/screening/">
 
 
 
@@ -33,7 +33,7 @@
 
 
 
-        <title>Surrogate Model - Lynceus Documentation</title>
+        <title>Screening Funnel - Lynceus Documentation</title>
 
 
 
@@ -124,7 +124,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
 
-              Surrogate Model
+              Screening Funnel
 
           </span>
         </div>
@@ -424,7 +424,7 @@
   <span class="md-ellipsis">
 
 
-  Surrogate Model
+  Screening Funnel
 
 
   </span>
@@ -441,7 +441,7 @@
   <span class="md-ellipsis">
 
 
-  Surrogate Model
+  Screening Funnel
 
 
   </span>
@@ -478,10 +478,49 @@
 </li>
 
         <li class="md-nav__item">
-  <a href="#workflow" class="md-nav__link">
+  <a href="#shared-active-learning-loop" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Workflow
+        Shared Active Learning Loop
+      </span>
+    </span>
+  </a>
+
+    <nav class="md-nav" aria-label="Shared Active Learning Loop">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#loop-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loop Steps
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
+
+</li>
+
+        <li class="md-nav__item">
+  <a href="#stage-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stage Comparison
+      </span>
+    </span>
+  </a>
+
+</li>
+
+        <li class="md-nav__item">
+  <a href="#reliability-idempotency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reliability &amp; Idempotency
       </span>
     </span>
   </a>
@@ -776,10 +815,49 @@
 </li>
 
         <li class="md-nav__item">
-  <a href="#workflow" class="md-nav__link">
+  <a href="#shared-active-learning-loop" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Workflow
+        Shared Active Learning Loop
+      </span>
+    </span>
+  </a>
+
+    <nav class="md-nav" aria-label="Shared Active Learning Loop">
+      <ul class="md-nav__list">
+
+          <li class="md-nav__item">
+  <a href="#loop-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Loop Steps
+      </span>
+    </span>
+  </a>
+
+</li>
+
+      </ul>
+    </nav>
+
+</li>
+
+        <li class="md-nav__item">
+  <a href="#stage-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Stage Comparison
+      </span>
+    </span>
+  </a>
+
+</li>
+
+        <li class="md-nav__item">
+  <a href="#reliability-idempotency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reliability &amp; Idempotency
       </span>
     </span>
   </a>
@@ -871,41 +949,112 @@
 
 
 
-<h1 id="surrogate">Surrogate<a class="headerlink" href="#surrogate" title="Permanent link">&para;</a></h1>
+<h1 id="screening-funnel">Screening Funnel<a class="headerlink" href="#screening-funnel" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Active learning using gradient boosted trees over molecular fingerprint features, trained per binding site.</p>
-<p>Fingerprints are computed from the conformers produced during <a href="../candidates/">candidate preprocessing</a>. Preprocessing is independent of the binding site, so its computational cost is amortized across every surrogate.</p>
-<h2 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">&para;</a></h2>
+<p>Each binding site is screened through a two-stage active learning funnel: a fast tabular surrogate (LightGBM) followed by a high-fidelity 3D equivariant surrogate (PaiNN). Both stages reuse the same active learning loop and share a locked per-site validation set.</p>
+<p>Descriptors and 3D structures are produced during <a href="../candidates/">candidate preprocessing</a>. Because preprocessing is independent of the binding site, its computational cost is amortized across every site's funnel.</p>
 <pre class="mermaid"><code>flowchart TD
+    FullPool[("Preprocessed Candidates&lt;br&gt;(3D data + tabular features)")]:::pool
+    Stage1("Stage 1: LightGBM&lt;br&gt;Tabular descriptors, N rounds"):::stage1
+    Stage2("Stage 2: PaiNN&lt;br&gt;3D data, M rounds"):::stage2
+    Final(["Final Selection"]):::out
 
-    subgraph FeatureGen ["Feature Generation"]
-        Candidates[("Preprocessed&lt;br&gt;Candidates")]
-        Candidates -- "fingerprinting" --&gt; Fingerprints[("Molecular&lt;br&gt;Fingerprints")]
+    FullPool --&gt; Stage1
+    Stage1 --&gt;|"top survivor_fraction"| Stage2
+    Stage2 --&gt; Final
+
+    classDef pool fill:#38bdf824,stroke:#0284c7,stroke-width:1.5px
+    classDef stage1 fill:#3b82f624,stroke:#3b82ce,stroke-width:1.5px
+    classDef stage2 fill:#3b82f636,stroke:#2563eb,stroke-width:2px
+    classDef out fill:#10b98124,stroke:#059669,stroke-width:1.5px</code></pre>
+<h2 id="shared-active-learning-loop">Shared Active Learning Loop<a class="headerlink" href="#shared-active-learning-loop" title="Permanent link">&para;</a></h2>
+<p>Both stages run the same cycle against the locked per-site validation set:</p>
+<pre class="mermaid"><code>flowchart TD
+    Pool[("Candidate Pool&lt;br&gt;(Full Pool or Survivors)")]:::data
+
+    subgraph ValSetup ["Validation Setup (per site)"]
+        direction TB
+        ValSample["Random Slice"]:::step
+        ValDock{"Dock&lt;br&gt;Validation Set"}:::step
+        ValSet[("Locked Validation Set&lt;br&gt;(manifest)")]:::data
+
+        ValSample --&gt; ValDock
+        ValDock --&gt; ValSet
     end
 
-    subgraph SeedData ["Seed Data (Round 0)"]
-        Fingerprints --&gt; Samples["Samples&lt;br&gt;(uniform)"]
-        Samples --&gt; Docking{"Run&lt;br/&gt;docking"}
-        Docking --&gt; Labels[("Labels&lt;br&gt;(Affinity)")]
+    subgraph ALLoop ["Active Learning Loop (per stage)"]
+        direction TB
+        Sample["Sample&lt;br&gt;(R0: random;&lt;br&gt;R1+: top + uncertain + random)"]:::step
+        Dock{"Run Docking"}:::step
+        Labels[("Docked Labels")]:::data
+        Train{"Train Surrogate"}:::stage
+        Model[("Surrogate Model")]:::data
+        Predict{"Score Remaining&lt;br&gt;Undocked Pool"}:::step
+
+        Sample --&gt; Dock
+        Dock --&gt; Labels
+        Labels --&gt; Train
+        Train --&gt; Model
+        Model --&gt; Predict
+        Predict --&gt;|"next round&lt;br&gt;(excl. val &amp; prior)"| Sample
     end
 
-    subgraph ActiveTraining ["Active Training (Round N)"]
-        Fingerprints --&gt; TrainSurrogate{"Train&lt;br/&gt;surrogate"}
-        Labels --&gt; TrainSurrogate
-        TrainSurrogate --&gt; Surrogate[("Surrogate")]
+    Pool --&gt; ValSample
+    Pool --&gt; Sample
+    ValSet -. "eval" .-&gt; Train
+    Predict --&gt;|"final scores"| Out[("Stage Output")]:::data
 
-        Surrogate --&gt; PredictLabel{"Predict"}
-        Fingerprints --&gt; PredictLabel
-        PredictLabel --&gt; Scores["Predicted&lt;br/&gt;Affinity"]
+    classDef data fill:#38bdf824,stroke:#0284c7,stroke-width:1.5px
+    classDef step fill:#94a3b810,stroke:#94a3b8,stroke-width:1px
+    classDef stage fill:#3b82f62e,stroke:#3b82ce,stroke-width:2px
 
-        Scores -- "top-k" --&gt; ActiveSet["Active Set"]
-        Fingerprints -- "random sample" --&gt; UniformSet["Uniform Set"]
-
-        ActiveSet --&gt; RoundSamples["Round Samples"]
-        UniformSet --&gt; RoundSamples
-
-        RoundSamples --&gt; Docking
-    end</code></pre>
+    style ValSetup fill:#94a3b80d,stroke:#64748b,stroke-width:1.5px
+    style ALLoop fill:#3b82f610,stroke:#3b82ce,stroke-width:1.5px</code></pre>
+<h3 id="loop-steps">Loop Steps<a class="headerlink" href="#loop-steps" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Sample:</strong> Round 0 draws randomly; subsequent rounds select a mix of top-predicted, most-uncertain, and random candidates (excluding the validation set and prior rounds).</li>
+<li><strong>Dock:</strong> Run physics-based docking on the sampled batch to generate ground-truth labels.</li>
+<li><strong>Train:</strong> Fit the stage's surrogate model on all docked data accumulated in that stage so far, evaluated against the locked validation set.</li>
+<li><strong>Score:</strong> Score the remaining undocked pool to drive the next round's sampling, or emit final stage outputs after the last round.</li>
+</ol>
+<h2 id="stage-comparison">Stage Comparison<a class="headerlink" href="#stage-comparison" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">Model</th>
+<th style="text-align: left;">Input Pool</th>
+<th style="text-align: left;">Features</th>
+<th style="text-align: left;">Rounds</th>
+<th style="text-align: left;">Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Stage 1</strong></td>
+<td style="text-align: left;">LightGBM</td>
+<td style="text-align: left;">Full preprocessed library</td>
+<td style="text-align: left;">Tabular descriptors</td>
+<td style="text-align: left;"><code>N</code></td>
+<td style="text-align: left;">Top <code>survivor_fraction</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Stage 2</strong></td>
+<td style="text-align: left;">PaiNN</td>
+<td style="text-align: left;">Stage 1 survivors</td>
+<td style="text-align: left;">3D/structural data</td>
+<td style="text-align: left;"><code>M</code></td>
+<td style="text-align: left;">Final refined selection</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Decoupled execution:</strong> Stage 1 and Stage 2 are separate workflows, so Stage 2 can be re-run or tuned independently without re-executing Stage 1.</li>
+</ul>
+<h2 id="reliability-idempotency">Reliability &amp; Idempotency<a class="headerlink" href="#reliability-idempotency" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Manifest-Based Skipping:</strong> Sampling, validation docking, and model training each record their input/config fingerprints and completion state so retries or re-runs skip already-completed work.</li>
+</ul>
 
 
 

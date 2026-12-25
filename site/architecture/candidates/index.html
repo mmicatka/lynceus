@@ -538,14 +538,14 @@
 
 
     <li class="md-nav__item">
-      <a href="../surrogate/" class="md-nav__link">
+      <a href="../screening/" class="md-nav__link">
 
 
 
   <span class="md-ellipsis">
 
 
-  Surrogate Model
+  Screening Funnel
 
 
   </span>
@@ -995,39 +995,53 @@
 
 <h1 id="candidates">Candidates<a class="headerlink" href="#candidates" title="Permanent link">&para;</a></h1>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>Candidates are the compounds screened against each binding site. This page covers how a candidate library is loaded and prepared before it reaches the surrogate model. Lynceus is built to handle libraries of up to roughly a billion compounds, such as ZINC22, so every stage is designed to run in parallel over partitions of the library rather than over the library as a whole.</p>
-<p>The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the <a href="../surrogate/">surrogate model</a>.</p>
+<p>Candidates are the compounds screened against each binding site. This page covers how a candidate library is loaded and prepared before it reaches the screening funnel. Lynceus is built to handle libraries of up to roughly a billion compounds, such as ZINC22, so every stage is designed to run in parallel over partitions of the library rather than over the library as a whole.</p>
+<p>The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the <a href="../surrogate/">screening funnel</a>.</p>
 <h2 id="workflow">Workflow<a class="headerlink" href="#workflow" title="Permanent link">&para;</a></h2>
 <pre class="mermaid"><code>flowchart TD
-  Source[("Source Library&lt;br&gt;(.smi.gz files)")]
+  Source[("Source Library&lt;br&gt;(.smi.gz files)")]:::input
 
   subgraph Load["Load and Shard"]
-    Plan["Plan"]
+    direction TB
+    Plan["Plan"]:::stage
 
-    Plan --&gt; Batch1["Shard Batch 1"]
-    Plan --&gt; Batch2["Shard Batch 2"]
-    Plan --&gt; BatchN["Shard Batch N"]
+    subgraph Batches["Parallel Shard Batches"]
+      direction LR
+      Batch1["Shard Batch 1"]:::step
+      Batch2["Shard Batch 2"]:::step
+      BatchN["Shard Batch N"]:::step
+    end
 
-    Batch1 --&gt; Merge["Merge Shards"]
-    Batch2 --&gt; Merge
-    BatchN --&gt; Merge
+    Merge["Merge Shards"]:::stage
+
+    Plan --&gt; Batches
+    Batches --&gt; Merge
   end
 
-  Shards[("Sharded Candidates")]
+  Shards[("Sharded Candidates")]:::data
 
   subgraph Prep["Preprocess"]
-    Shards --&gt; Preprocess1["Preprocess Shard 1"]
-    Shards --&gt; Preprocess2["Preprocess Shard 2"]
-    Shards --&gt; PreprocessN["Preprocess Shard N"]
+    direction LR
+    Preprocess1["Preprocess Shard 1"]:::step
+    Preprocess2["Preprocess Shard 2"]:::step
+    PreprocessN["Preprocess Shard N"]:::step
   end
 
-  Prepared[("Preprocessed Candidates")]
+  Prepared[("Preprocessed Candidates")]:::data
 
   Source --&gt; Plan
   Merge --&gt; Shards
-  Preprocess1 --&gt; Prepared
-  Preprocess2 --&gt; Prepared
-  PreprocessN --&gt; Prepared</code></pre>
+  Shards --&gt; Prep
+  Prep --&gt; Prepared
+
+  classDef data fill:#38bdf824,stroke:#0284c7,stroke-width:1.5px
+  classDef input fill:#94a3b824,stroke:#64748b,stroke-width:1.5px
+  classDef step fill:#94a3b810,stroke:#94a3b8,stroke-width:1px
+  classDef stage fill:#3b82f62e,stroke:#3b82ce,stroke-width:2px
+
+  style Load fill:#94a3b80d,stroke:#64748b,stroke-width:1.5px
+  style Batches fill:none,stroke:#94a3b8,stroke-dasharray:4 4
+  style Prep fill:#3b82f610,stroke:#3b82ce,stroke-width:1.5px</code></pre>
 <h2 id="stages">Stages<a class="headerlink" href="#stages" title="Permanent link">&para;</a></h2>
 <h3 id="load-and-shard">Load and shard<a class="headerlink" href="#load-and-shard" title="Permanent link">&para;</a></h3>
 <p>The source library is supplied as many compressed SMILES files. Loading reads these files in parallel and writes them into a fixed number of hash-partitioned Parquet shards.</p>
@@ -1059,7 +1073,7 @@
 </tbody>
 </table>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
-<p>Preprocessed candidates are sampled to train a surrogate model for each binding site, and the trained surrogates are then applied to the full library. See <a href="../surrogate/">Surrogate Model</a> for details.</p>
+<p>Preprocessed candidates are sampled to train the surrogate models for each binding site, and the trained surrogates are then applied to the full library. See <a href="../surrogate/">Screening Funnel</a> for details.</p>
 
 
 
