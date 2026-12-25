@@ -4,7 +4,7 @@
 
 Candidates are the compounds screened against each binding site. This page covers how a candidate library is loaded and prepared before it reaches the screening funnel. Lynceus is built to handle libraries of up to roughly a billion compounds, such as ZINC22, so every stage is designed to run in parallel over partitions of the library rather than over the library as a whole.
 
-The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the [screening funnel](surrogate.md).
+The output of this stage is a single preprocessed candidate set. It is shared by every binding site and consumed by the [screening funnel](screening.md).
 
 ## Workflow
 
@@ -80,4 +80,4 @@ Each shard is standardized and prepared for downstream use, so that every later 
 
 ## Next steps
 
-Preprocessed candidates are sampled to train the surrogate models for each binding site, and the trained surrogates are then applied to the full library. See [Screening Funnel](surrogate.md) for details.
+Preprocessed candidates are sampled to train the surrogate models for each binding site, and the trained surrogates are then applied to the full library. See [Screening Funnel](screening.md) for details.

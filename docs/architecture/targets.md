@@ -4,7 +4,7 @@
 
 Targets are the proteins that candidates are screened against. Lynceus does not treat a target as a single rigid structure. Each target is represented as an ensemble of conformational states, and the screen is built around the distinct binding sites those states expose. This page covers how an ensemble is loaded, how binding sites are detected across its members, and how those per-member sites are consolidated into the distinct sites that the rest of the pipeline runs on.
 
-The output of this stage is a set of deduplicated binding sites. Each site records which ensemble members it was found in. Every later stage runs once per site, so this set determines how the downstream work fans out. It is consumed together with the preprocessed candidates by the [screening funnel](surrogate.md).
+The output of this stage is a set of deduplicated binding sites. Each site records which ensemble members it was found in. Every later stage runs once per site, so this set determines how the downstream work fans out. It is consumed together with the preprocessed candidates by the [screening funnel](screening.md).
 
 ## Workflow
 
@@ -75,4 +75,4 @@ Each site is given an identifier derived from its content, so the same inputs al
 
 ## Next steps
 
-Each binding site is processed independently from here. Preprocessed candidates are sampled to train the surrogate models for each site, and the trained surrogates are applied to the full library. See [Screening Funnel](surrogate.md) for details and [Candidates](candidates.md) for how the library is prepared.
+Each binding site is processed independently from here. Preprocessed candidates are sampled to train the surrogate models for each site, and the trained surrogates are applied to the full library. See [Screening Funnel](screening.md) for details and [Candidates](candidates.md) for how the library is prepared.

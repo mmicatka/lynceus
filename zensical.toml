@@ -17,7 +17,6 @@ nav = [
   { "Usage" = "usage/index.md" },
   { "Results" = [
     "results/index.md",
-    { "Candidates" = "results/candidates/index.md" },
     { "Screens" = [
       "results/screens/pgk2_single.md",
     ] },
