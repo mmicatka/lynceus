@@ -40,11 +40,12 @@ def predict_painn_raw(
     atomic_nums_list: list[torch.Tensor],
     coords_list: list[torch.Tensor],
     device: torch.device | None = None,
+    max_batch_size: int | None = None,
 ) -> np.ndarray:
     """
     Runs length-sorted dynamic batching and returns raw model outputs in original order:
-      - continuous: predicted affinity_kcal_mol
-      - binary: raw logits
+    - continuous: predicted affinity_kcal_mol
+    - binary: raw logits
     """
     total = len(atomic_nums_list)
     if total == 0:
@@ -57,15 +58,18 @@ def predict_painn_raw(
     order = sorted(range(total), key=lambda idx: atomic_nums_list[idx].shape[-1])
     preds_out = np.empty(total, dtype=np.float32)
     cursor = 0
+    probe_window = min(64, max_batch_size) if max_batch_size is not None else 64
 
     while cursor < total:
-        probe_end = min(cursor + 64, total)
+        probe_end = min(cursor + probe_window, total)
         probe_slice = order[cursor:probe_end]
         probe_max_n = max(atomic_nums_list[i].shape[-1] for i in probe_slice)
         probe_k = (
             max(atomic_nums_list[i].shape[0] for i in probe_slice) if is_multi else 1
         )
         bs = _dynamic_batch_size(probe_max_n, probe_k, is_multi)
+        if max_batch_size is not None:
+            bs = min(bs, max_batch_size)
 
         batch_indices = order[cursor : cursor + bs]
         cursor += len(batch_indices)

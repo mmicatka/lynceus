@@ -1,6 +1,7 @@
 # projects/surrogate-model/src/surrogate_model/models/painn/surrogate.py
 
 
+import gc
 import math
 import tempfile
 import time
@@ -58,7 +59,12 @@ class PaiNNSurrogate:
         return (-raw).astype(np.float32)
 
     def predict_dataset(self, ds: ConformerDataset) -> np.ndarray:
-        raw = predict_painn_raw(self.model, ds.atomic_nums, ds.coords)
+        raw = predict_painn_raw(
+            self.model,
+            ds.atomic_nums,
+            ds.coords,
+            max_batch_size=self.config.val_batch_size,
+        )
         return self._raw_to_scores(raw)
 
     def score_eligible(
@@ -193,12 +199,21 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
                     config=cfg,
                     target_type=data.target_type,
                     threshold=data.threshold,
+                    map_location="cpu",
                 )
             trained_model = best_lit.model
+            del best_lit
         else:
-            trained_model = lit_module.model
+            trained_model = lit_module.model.cpu()
 
+    del trainer, lit_module, datamodule
+    gc.collect()
+    if use_gpu:
+        torch.cuda.empty_cache()
+
+    trained_model = trained_model.to("cuda" if use_gpu else "cpu")
     trained_model.eval()
+
     logger.info(
         "Trained model",
         model_type=str(ModelType.PAINN),
