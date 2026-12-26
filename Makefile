@@ -19,25 +19,52 @@ POD_PRIORITY_CLASS ?=
 .PHONY: build push build-* clean lint lint-python lint-argo generate generate-workflows submit-workflows docs
 
 build-candidates:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
+	docker buildx build --platform linux/amd64,linux/arm64 -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
 
 build-targets:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/targets/Dockerfile -t $(IMAGE_PREFIX)/targets:$(VERSION) .
+	docker buildx build --platform linux/amd64,linux/arm64 -f projects/targets/Dockerfile -t $(IMAGE_PREFIX)/targets:$(VERSION) .
 
 build-lynceus-dock:
-	docker buildx build --platform linux/amd64 --push -f projects/lynceus-dock/Dockerfile -t $(IMAGE_PREFIX)/lynceus-dock:$(VERSION) .
+	docker buildx build --platform linux/amd64 -f projects/lynceus-dock/Dockerfile -t $(IMAGE_PREFIX)/lynceus-dock:$(VERSION) .
 
 build-surrogate-model-cpu:
-	docker buildx build --platform linux/amd64,linux/arm64 --push \
+	docker buildx build --platform linux/amd64,linux/arm64 \
 		--build-arg BASE_TARGET=cpu \
 		-f projects/surrogate-model/Dockerfile \
 		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-cpu .
 
 build-surrogate-model-gpu:
+	docker buildx build --platform linux/amd64 \
+		--build-arg BASE_TARGET=gpu \
+		-f projects/surrogate-model/Dockerfile \
+		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-gpu .
+
+push-candidates:
+	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
+
+push-targets:
+	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/targets/Dockerfile -t $(IMAGE_PREFIX)/targets:$(VERSION) .
+
+push-lynceus-dock:
+	docker buildx build --platform linux/amd64 --push -f projects/lynceus-dock/Dockerfile -t $(IMAGE_PREFIX)/lynceus-dock:$(VERSION) .
+
+push-surrogate-model-cpu:
+	docker buildx build --platform linux/amd64,linux/arm64 --push \
+		--build-arg BASE_TARGET=cpu \
+		-f projects/surrogate-model/Dockerfile \
+		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-cpu .
+
+push-surrogate-model-gpu:
 	docker buildx build --platform linux/amd64 --push \
 		--build-arg BASE_TARGET=gpu \
 		-f projects/surrogate-model/Dockerfile \
 		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-gpu .
+
+build-and-push-candidates: build-candidates push-candidates
+build-and-push-targets: build-targets push-targets
+build-and-push-lynceus-dock: build-lynceus-dock push-lynceus-dock
+build-and-push-surrogate-model-cpu: build-surrogate-model-cpu push-surrogate-model-cpu
+build-and-push-surrogate-model-gpu: build-surrogate-model-gpu push-surrogate-model-gpu
 
 setup-argo:
 	$(MAKE) -C infra/argo all WORKFLOW_NAMESPACE=$(NAMESPACE)
