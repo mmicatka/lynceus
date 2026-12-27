@@ -17,7 +17,7 @@ def features_option(func: F) -> F:
         "-f",
         multiple=True,
         type=click.Choice(list(MOLECULAR_FEATURES), case_sensitive=False),
-        default=list(MOLECULAR_FEATURES),
+        default=None,
         show_default=True,
         help="Features to use, in the order the model was trained on.",
     )(func)
