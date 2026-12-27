@@ -3,6 +3,7 @@
 
 import glob
 import os
+from functools import partial
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -34,11 +35,21 @@ def resolve_sample_paths(configs: WorkflowConfigs) -> SamplePaths:
     return configs.paths.sample(configs.screen.candidates)
 
 
-def _shards_param(plan_task: Task) -> str:
+def _featurized_shards_expr(plan_task: Task) -> str:
     return (
-        f"{{{{=fromJSON(tasks['{plan_task.name}'].outputs.parameters"
-        f"['{MANIFEST_OUTPUT}']).featurized}}}}"
+        f"fromJSON(tasks['{plan_task.name}'].outputs.parameters"
+        f"['{MANIFEST_OUTPUT}']).featurized"
     )
+
+
+def _shards_param(plan_task: Task) -> str:
+    return f"{{{{={_featurized_shards_expr(plan_task)}}}}}"
+
+
+def _per_shard_quota(plan_task: Task, total: int) -> int | str:
+    if total == 0:
+        return 0
+    return f"{{{{=int({total} / len({_featurized_shards_expr(plan_task)}))}}}}"
 
 
 def _plan_path(layout: SplitLayout, spec: SampleSpec) -> str:
@@ -74,10 +85,6 @@ def _source_globs(
     ]
 
 
-def _manifest_fields(spec: SampleSpec) -> dict[str, Any]:
-    return spec.shard_arguments()
-
-
 def _plan_task(
     templates: SampleTemplates,
     featurized_shards: str,
@@ -105,7 +112,7 @@ def check_task(
     extra: Mapping[str, Any] | None = None,
 ) -> Task:
     expected = {
-        **_manifest_fields(spec),
+        **spec.manifest_fields(),
         **(extra or {}),
         completion_key: True,
     }
@@ -160,7 +167,7 @@ def _sample_shards_task(
             "source": ITEM_PARAM,
             "featurized_input_prefix": featurized_shards,
             "output_prefix": output_prefix,
-            **spec.shard_arguments(),
+            **spec.shard_arguments(partial(_per_shard_quota, plan_task)),
         },
     )
 
@@ -200,7 +207,7 @@ def build_sample_dag(
         inputs=[Parameter(name=name) for name in SAMPLE_PARAMETERS],
     ) as dag:
         plan_task = _plan_task(templates, in_featurized, layout, spec)
-        fields = _manifest_fields(spec)
+        fields = spec.manifest_fields()
 
         check_sampled = check_task(
             templates,
