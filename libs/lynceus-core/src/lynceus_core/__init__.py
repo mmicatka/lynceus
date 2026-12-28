@@ -6,7 +6,7 @@ from .io import plan_batches, staged_input, staged_io, staged_output
 from .logging import get_lynceus_logger, wide_log
 from .manifest import MANIFEST_SUFFIX, Manifest, update_manifest, verify_manifest
 from .plan import generate_plan
-from .shards import merge_shards
+from .shards import filter_shard, merge_shards
 
 __all__ = [
     "MOLECULAR_FEATURES",
@@ -27,6 +27,7 @@ __all__ = [
     "update_manifest",
     "verify_manifest",
     # utils
+    "filter_shard",
     "merge_shards",
     "generate_plan",
 ]

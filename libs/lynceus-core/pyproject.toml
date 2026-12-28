@@ -21,6 +21,7 @@ dependencies = [
 [project.scripts]
 verify-manifest = "lynceus_core:verify_manifest"
 update-manifest = "lynceus_core:update_manifest"
+filter-shard = "lynceus_core:filter_shard"
 merge-shards = "lynceus_core:merge_shards"
 plan-manifest = "lynceus_core:plan_manifest"
 generate-plan = "lynceus_core:generate_plan"

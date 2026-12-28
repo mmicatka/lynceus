@@ -864,7 +864,7 @@ name = "cuda-bindings"
 version = "13.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "python_full_version < '3.15' and ((sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu')) or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "cuda-pathfinder", marker = "(python_full_version < '3.15' and sys_platform != 'emscripten' and sys_platform != 'linux' and sys_platform != 'win32' and extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (python_full_version < '3.15' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ab/2c/d293e815d9203a1ac0429eaaac9bafc404abc54a0211992a6145fa2c4392/cuda_bindings-13.5.0-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:da7fafa0eb222b980dc931281d1b53f822c34efb33e72ae14b0e1ce216232afd", size = 7471124, upload-time = "2026-11-05T12:06:19.966Z" },
@@ -907,17 +907,17 @@ cublas = [
     { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 curand = [
     { name = "nvidia-curand", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
@@ -929,17 +929,17 @@ cusolver = [
     { name = "nvidia-nvjitlink", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
 ]
 
 [[package]]
@@ -1666,7 +1666,7 @@ dependencies = [
     { name = "nbformat" },
     { name = "packaging" },
     { name = "prometheus-client" },
-    { name = "pywinpty", marker = "os_name == 'nt'" },
+    { name = "pywinpty", marker = "(os_name == 'nt' and sys_platform != 'darwin' and sys_platform != 'linux') or (os_name == 'nt' and sys_platform == 'darwin' and extra == 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "pyzmq" },
     { name = "send2trash" },
     { name = "terminado" },
@@ -1684,7 +1684,7 @@ name = "jupyter-server-terminals"
 version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pywinpty", marker = "os_name == 'nt'" },
+    { name = "pywinpty", marker = "(os_name == 'nt' and sys_platform != 'darwin' and sys_platform != 'linux') or (os_name == 'nt' and sys_platform == 'darwin' and extra == 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "terminado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f4/a7/bcd0a9b0cbba88986fe944aaaf91bfda603e5a50bda8ed15123f381a3b2f/jupyter_server_terminals-0.5.4.tar.gz", hash = "sha256:bbda128ed41d0be9020349f9f1f2a4ab9952a73ed5f5ac9f1419794761fb87f5", size = 31770, upload-time = "2026-01-14T16:53:20.213Z" }
@@ -4190,7 +4190,7 @@ version = "0.18.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ptyprocess", marker = "os_name != 'nt'" },
-    { name = "pywinpty", marker = "os_name == 'nt'" },
+    { name = "pywinpty", marker = "(os_name == 'nt' and sys_platform != 'darwin' and sys_platform != 'linux') or (os_name == 'nt' and sys_platform == 'darwin' and extra == 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and sys_platform == 'linux' and extra != 'extra-11-lynceus-dev-gpu') or (os_name == 'nt' and extra != 'extra-11-lynceus-dev-cpu' and extra != 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "tornado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8a/11/965c6fd8e5cc254f1fe142d547387da17a8ebfd75a3455f637c663fb38a0/terminado-0.18.1.tar.gz", hash = "sha256:de09f2c4b85de4765f7714688fff57d3e75bad1f909b589fde880460c753fd2e", size = 32701, upload-time = "2024-03-12T14:34:39.026Z" }
@@ -4395,17 +4395,17 @@ dependencies = [
     { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "cuda-pathfinder", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "cuda-toolkit", extra = ["cublas", "curand", "cusolver"], marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
-    { name = "cuda-toolkit", extra = ["cudart", "cufft", "cufile", "cupti", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or (sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "cuda-toolkit", extra = ["cudart", "cufft", "cufile", "cupti", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "filelock", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
     { name = "fsspec", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
     { name = "jinja2", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
     { name = "networkx", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-cublas", version = "13.4.3.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-cudnn-cu13", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or (sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-cusolver", marker = "(sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-cusparselt-cu13", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu' or (sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
-    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' or extra == 'extra-11-lynceus-dev-cpu') and extra == 'extra-11-lynceus-dev-gpu'" },
+    { name = "nvidia-cublas", version = "13.4.3.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-cudnn-cu13", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-cusolver", marker = "(sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'extra-11-lynceus-dev-gpu') or (sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
     { name = "setuptools", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
     { name = "sympy", marker = "extra == 'extra-11-lynceus-dev-gpu'" },
     { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra == 'extra-11-lynceus-dev-gpu') or (extra == 'extra-11-lynceus-dev-cpu' and extra == 'extra-11-lynceus-dev-gpu')" },
