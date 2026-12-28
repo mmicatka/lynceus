@@ -2,6 +2,7 @@
 
 
 import glob
+import json
 import os
 from collections.abc import Sequence
 from typing import Any
@@ -62,7 +63,7 @@ def _train_arguments(
         "model_path": layout.model_path(spec.label),
         "active_percentile": stage.active_percentile,
         "features": features,
-        "hyperparameters": json_arg(stage.hyperparameters.model_dump(mode="json")),
+        "hyperparameters": json.dumps(stage.hyperparameters.model_dump(mode="json")),
     }
 
 

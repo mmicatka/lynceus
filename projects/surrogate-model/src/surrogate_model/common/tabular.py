@@ -51,7 +51,6 @@ class TabularSurrogate:
     def score_eligible(
         self,
         featurized_chunk: pa.Table,
-        preprocessed_chunk: pa.Table | None,
         eligible: np.ndarray,
     ) -> np.ndarray:
         df = pl.DataFrame(featurized_chunk).filter(pl.Series(eligible))
@@ -224,20 +223,5 @@ register_model(
             ModelType.LIGHTGBM, tt, cols, payload
         ),
         default_config_fn=_lightgbm_config,
-    )
-)
-
-register_model(
-    ModelSpec(
-        model_type=ModelType.MLP,
-        supported_targets=frozenset({TargetType.BINARY, TargetType.REGRESSION}),
-        default_target=TargetType.BINARY,
-        requires_features=True,
-        requires_conformers=False,
-        train_fn=lambda data: _train_tabular(ModelType.MLP, _build_mlp, data),
-        from_bundle_fn=lambda tt, cols, payload: _from_tabular_bundle(
-            ModelType.MLP, tt, cols, payload
-        ),
-        default_config_fn=_mlp_config,
     )
 )
