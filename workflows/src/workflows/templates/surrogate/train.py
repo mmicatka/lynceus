@@ -1,7 +1,8 @@
 # workflows/src/workflows/templates/surrogate/train.py
 
 
-from typing import Optional, Sequence
+import json
+from typing import Any, Mapping, Optional, Sequence
 
 
 def surrogate_train_template(
@@ -17,7 +18,7 @@ def surrogate_train_template(
     eval_percents: Optional[Sequence[float]] = None,
     scratch_dir: Optional[str] = None,
     active_percentile: Optional[float] = None,
-    hyperparameters: Optional[str] = None,
+    hyperparameters: Optional[Mapping[str, Any]] = None,
 ):
     import subprocess
 
@@ -51,7 +52,7 @@ def surrogate_train_template(
         cmd.extend(["--scratch-dir", scratch_dir])
     if active_percentile is not None:
         cmd.extend(["--active-percentile", str(active_percentile)])
-    if hyperparameters:
-        cmd.extend(["--hyperparameters", hyperparameters])
+    if hyperparameters is not None:
+        cmd.extend(["--hyperparameters", json.dumps(dict(hyperparameters))])
 
     subprocess.run(cmd, check=True)
