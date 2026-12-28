@@ -17,12 +17,12 @@ candidate_pool:
     num_shards: 512
 
 preprocess_batching:
-  target_batch_mb: 64
+  target_batch_mb: 1024
   min_batches: 32
 
 featurize_batching:
   target_batch_mb: 1024
-  min_batches: 4
+  min_batches: 32
 
 samples:
   1m:

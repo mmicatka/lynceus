@@ -7,7 +7,6 @@ from dataclasses import dataclass, replace
 from hera.workflows import DAG, Parameter, Task
 from hera.workflows.models import ValueFrom
 
-from workflows.config.candidates import CandidatesConfig
 from workflows.config.core import WorkflowConfigs
 from workflows.config.screen import (
     LightGBMStageConfig,
@@ -97,15 +96,13 @@ def model_filename_for(stage: StageConfig) -> str:
     return LIGHTGBM_MODEL_FILENAME
 
 
-def _validation_spec(
-    surrogate: SurrogateConfig, candidates: CandidatesConfig
-) -> SampleSpec:
+def _validation_spec(surrogate: SurrogateConfig) -> SampleSpec:
     validation = surrogate.validation
     return SampleSpec(
         stage=VALIDATION_LABEL,
         label=VALIDATION_LABEL,
         seed=validation.seed,
-        num_random=validation.size // candidates.candidate_pool.sharding.num_shards,
+        num_random=validation.size,
     )
 
 
@@ -123,7 +120,6 @@ def _round_spec(
     index: int,
     round_config: RoundConfig,
     stage: StageConfig,
-    candidates: CandidatesConfig,
     layout: StageLayout,
     extra_exclusions: Sequence[str] = (),
 ) -> SampleSpec:
@@ -133,14 +129,13 @@ def _round_spec(
         *layout.features_path_list(_prior_round_labels(index)),
     ]
     model_path = _round_model_path(index, round_config, layout)
-    num_shards = candidates.candidate_pool.sharding.num_shards
     return SampleSpec(
         stage=layout.stage,
         label=_round_label(index),
         seed=stage.random_seed + 1 + index,
-        num_top=round_config.top // num_shards,
-        num_uncertain=round_config.uncertain // num_shards,
-        num_random=round_config.random // num_shards,
+        num_top=round_config.top,
+        num_uncertain=round_config.uncertain,
+        num_random=round_config.random,
         model_path=model_path,
         model_type=stage.model_type.value if model_path is not None else None,
         exclude_inputs=tuple(exclusions),
@@ -150,7 +145,6 @@ def _round_spec(
 
 def _round_specs(
     stage: StageConfig,
-    candidates: CandidatesConfig,
     layout: StageLayout,
     extra_exclusions: Sequence[str] = (),
 ) -> list[SampleSpec]:
@@ -159,7 +153,6 @@ def _round_specs(
             index,
             round_config,
             stage,
-            candidates,
             layout,
             extra_exclusions=extra_exclusions,
         )
@@ -173,7 +166,6 @@ def _survivor_gate_spec(
 ) -> SampleSpec:
     surrogate = configs.screen.filter.surrogate
     sample = configs.candidates.samples[configs.screen.candidates]
-    num_shards = configs.candidates.candidate_pool.sharding.num_shards
     survivors_total = int(sample.num_samples * surrogate.survivor_fraction)
     final_stage1_label = _round_label(len(surrogate.stage1.rounds) - 1)
     exclusions = [
@@ -183,8 +175,8 @@ def _survivor_gate_spec(
     return SampleSpec(
         stage=stage1_layout.stage,
         label=SURVIVORS_DIRNAME,
-        seed=surrogate.stage1.random_seed + 999,
-        num_top=survivors_total // num_shards,
+        seed=surrogate.stage1.random_seed + 1,
+        num_top=survivors_total,
         num_uncertain=0,
         num_random=0,
         model_path=stage1_layout.model_path(final_stage1_label),
@@ -334,7 +326,7 @@ def build_surrogate_stage_site_dag(
         templates, base_sample_templates, plan.stage_config
     )
 
-    validation_spec = _validation_spec(surrogate, configs.candidates)
+    validation_spec = _validation_spec(surrogate)
     validation_dag = build_validation_dag(
         sample_templates,
         configs,
@@ -344,11 +336,7 @@ def build_surrogate_stage_site_dag(
         dock,
     )
 
-    specs = _round_specs(
-        plan.stage_config,
-        configs.candidates,
-        plan.layout,
-    )
+    specs = _round_specs(plan.stage_config, plan.layout)
     labels = round_labels(plan.stage_config)
     sample_dags = {
         spec.label: build_sample_dag(

@@ -16,28 +16,41 @@ OUT_DIR ?= workflows/manifests
 PRIORITY ?=
 POD_PRIORITY_CLASS ?=
 
-.PHONY: build push build-* clean lint lint-python lint-argo generate generate-workflows submit-workflows docs
+DEFAULT_PLATFORMS := linux/amd64,linux/arm64
+IMAGES := candidates targets lynceus-dock surrogate-model-cpu surrogate-model-gpu
 
-build-candidates:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/candidates/Dockerfile -t $(IMAGE_PREFIX)/candidates:$(VERSION) .
+lynceus-dock_PLATFORMS := linux/amd64
 
-build-targets:
-	docker buildx build --platform linux/amd64,linux/arm64 --push -f projects/targets/Dockerfile -t $(IMAGE_PREFIX)/targets:$(VERSION) .
+surrogate-model-cpu_PROJECT := surrogate-model
+surrogate-model-cpu_TAG_SUFFIX := -cpu
+surrogate-model-cpu_BUILD_ARGS := --build-arg BASE_TARGET=cpu
 
-build-lynceus-dock:
-	docker buildx build --platform linux/amd64 --push -f projects/lynceus-dock/Dockerfile -t $(IMAGE_PREFIX)/lynceus-dock:$(VERSION) .
+surrogate-model-gpu_PROJECT := surrogate-model
+surrogate-model-gpu_TAG_SUFFIX := -gpu
+surrogate-model-gpu_BUILD_ARGS := --build-arg BASE_TARGET=gpu
+surrogate-model-gpu_PLATFORMS := linux/amd64
 
-build-surrogate-model-cpu:
-	docker buildx build --platform linux/amd64,linux/arm64 --push \
-		--build-arg BASE_TARGET=cpu \
-		-f projects/surrogate-model/Dockerfile \
-		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-cpu .
+project = $(or $($*_PROJECT),$*)
+platforms = $(or $($*_PLATFORMS),$(DEFAULT_PLATFORMS))
+image = $(IMAGE_PREFIX)/$(project):$(VERSION)$($*_TAG_SUFFIX)
 
-build-surrogate-model-gpu:
-	docker buildx build --platform linux/amd64 --push \
-		--build-arg BASE_TARGET=gpu \
-		-f projects/surrogate-model/Dockerfile \
-		-t $(IMAGE_PREFIX)/surrogate-model:$(VERSION)-gpu .
+BUILD_TARGETS := $(addprefix build-,$(IMAGES))
+PUSH_TARGETS := $(addprefix push-,$(IMAGES))
+BUILD_AND_PUSH_TARGETS := $(addprefix build-and-push-,$(IMAGES))
+
+.PHONY: $(BUILD_TARGETS) $(PUSH_TARGETS) $(BUILD_AND_PUSH_TARGETS) clean lint lint-python lint-argo generate generate-workflows submit-workflows docs
+
+$(BUILD_TARGETS): build-%:
+	docker buildx build --load \
+		--platform $(platforms) \
+		$($*_BUILD_ARGS) \
+		-f projects/$(project)/Dockerfile \
+		-t $(image) .
+
+$(PUSH_TARGETS): push-%: build-%
+	docker push $(image)
+
+$(BUILD_AND_PUSH_TARGETS): build-and-push-%: push-%
 
 setup-argo:
 	$(MAKE) -C infra/argo all WORKFLOW_NAMESPACE=$(NAMESPACE)

@@ -9,6 +9,8 @@ from hera.workflows import Task
 
 TaskFactory = Callable[..., Task]
 
+QUOTA_FIELDS = ("num_top", "num_uncertain", "num_random")
+
 
 @dataclass(frozen=True)
 class SampleSpec:
@@ -47,7 +49,7 @@ class SampleSpec:
     def plan_arguments(self) -> dict[str, Any]:
         return {} if self.model_path is None else {"model_path": self.model_path}
 
-    def shard_arguments(self) -> dict[str, Any]:
+    def manifest_fields(self) -> dict[str, Any]:
         return {
             "seed": self.seed,
             "num_top": self.num_top,
@@ -56,6 +58,10 @@ class SampleSpec:
             "model_path": self.model_path or "",
             "exclude_inputs": list(self.exclude_inputs),
         }
+
+    def shard_arguments(self, per_shard: Callable[[int], Any]) -> dict[str, Any]:
+        quotas = {name: per_shard(getattr(self, name)) for name in QUOTA_FIELDS}
+        return {**self.manifest_fields(), **quotas}
 
 
 @dataclass(frozen=True)

@@ -119,6 +119,9 @@ class PaiNNHyperparameters(StrictModel):
     single_conformer: bool = True
 
 
+SurrogateHyperparameters = LightGBMHyperparameters | PaiNNHyperparameters
+
+
 class BaseStageConfig(StrictModel):
     target_type: SurrogateTargetType
     samples_per_round: PositiveInt

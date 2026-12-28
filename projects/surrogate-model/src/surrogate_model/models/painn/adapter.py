@@ -12,6 +12,8 @@ from surrogate_model.common.data import AFFINITY_COLUMN_NAME, compute_labels
 from surrogate_model.common.io import CONFORMERS_COLUMN
 from surrogate_model.common.model import TargetType
 
+torch.set_float32_matmul_precision("high")
+
 
 @dataclass(frozen=True)
 class PaiNNConfig:
@@ -25,7 +27,7 @@ class PaiNNConfig:
     warmup_epochs: int = 2
     max_epochs: int = 30
     batch_size: int = 64
-    val_batch_size: int = 128
+    val_batch_size: int = 64
     grad_accum_steps: int = 1
     max_grad_norm: float = 1.0
     tau_start: float = 0.50
@@ -36,7 +38,7 @@ class PaiNNConfig:
     huber_delta: float = 1.0
     active_top_pct: float = 0.01
     num_workers: int = 4
-    single_conformer: bool = False
+    single_conformer: bool = True
     remove_hs: bool = True
 
 
