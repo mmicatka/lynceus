@@ -43,6 +43,9 @@ from surrogate_model.models.painn.model import PaiNNDockingSurrogate
 
 logger = get_lynceus_logger()
 
+LIGHTNING_CKPT_BYTES_KEY = "lightning_ckpt_bytes"
+MODEL_PREFIX = "model."
+
 
 @dataclass
 class PaiNNSurrogate:
@@ -52,6 +55,7 @@ class PaiNNSurrogate:
     config: PaiNNConfig
     model: PaiNNDockingSurrogate
     requires_conformers: bool = True
+    lightning_ckpt_bytes: bytes | None = None
 
     def _raw_to_scores(self, raw: np.ndarray) -> np.ndarray:
         if self.target_type == TargetType.BINARY:
@@ -87,13 +91,91 @@ class PaiNNSurrogate:
         return self._raw_to_scores(raw)
 
     def to_bundle(self) -> dict[str, Any]:
-        return {
+        bundle: dict[str, Any] = {
             "config": asdict(self.config),
             "pool_tau": float(self.model.pool_tau),
             "state_dict": {
                 k: v.detach().cpu() for k, v in self.model.state_dict().items()
             },
         }
+        if self.lightning_ckpt_bytes is not None:
+            bundle[LIGHTNING_CKPT_BYTES_KEY] = self.lightning_ckpt_bytes
+        return bundle
+
+    def save_checkpoint(self, path: Path) -> None:
+        if self.lightning_ckpt_bytes is not None:
+            path.write_bytes(self.lightning_ckpt_bytes)
+            return
+
+        lit = PaiNNLightningModule(
+            config=self.config,
+            target_type=self.target_type,
+            threshold=0.0,
+        )
+        lit.model.load_state_dict(self.model.state_dict(), strict=True)
+        torch.save(
+            {
+                "state_dict": lit.state_dict(),
+                "hyper_parameters": {
+                    "config": asdict(self.config),
+                    "target_type": str(self.target_type),
+                    "threshold": 0.0,
+                    "pool_tau": float(self.model.pool_tau),
+                },
+            },
+            path,
+            _use_new_zipfile_serialization=True,
+        )
+
+
+def _strip_model_prefix(state_dict: dict[str, Any]) -> dict[str, Any]:
+    if not state_dict:
+        return state_dict
+    if all(k.startswith(MODEL_PREFIX) for k in state_dict):
+        return {k[len(MODEL_PREFIX) :]: v for k, v in state_dict.items()}
+    return state_dict
+
+
+def _load_from_lightning_ckpt_bytes(
+    ckpt_bytes: bytes,
+    target_type: TargetType,
+    fallback_config: PaiNNConfig,
+    fallback_pool_tau: float,
+) -> tuple[PaiNNDockingSurrogate, PaiNNConfig, float]:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        ckpt_path = Path(tmp_dir) / "best.ckpt"
+        ckpt_path.write_bytes(ckpt_bytes)
+
+        with torch.serialization.safe_globals([TargetType, PaiNNConfig]):
+            ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+
+    hparams = ckpt.get("hyper_parameters", {}) if isinstance(ckpt, dict) else {}
+    raw_cfg = hparams.get("config")
+    if isinstance(raw_cfg, PaiNNConfig):
+        cfg = raw_cfg
+    elif isinstance(raw_cfg, dict):
+        cfg = PaiNNConfig(**raw_cfg)
+    else:
+        cfg = fallback_config
+
+    resolved_target = hparams.get("target_type", target_type)
+    if isinstance(resolved_target, str):
+        resolved_target = TargetType(resolved_target)
+
+    pool_tau = float(hparams.get("pool_tau", fallback_pool_tau))
+    model = PaiNNDockingSurrogate(
+        hidden_dim=cfg.hidden_dim,
+        num_layers=cfg.num_layers,
+        num_rbf=cfg.num_rbf,
+        cutoff=cfg.cutoff,
+        max_z=cfg.max_z,
+        pool_tau=pool_tau,
+    )
+
+    raw_state_dict = ckpt.get("state_dict", {}) if isinstance(ckpt, dict) else {}
+    model.load_state_dict(_strip_model_prefix(raw_state_dict), strict=True)
+    model.eval()
+    return model, cfg, pool_tau
 
 
 def _from_painn_bundle(
@@ -101,22 +183,42 @@ def _from_painn_bundle(
     feature_cols: list[str],
     payload: dict[str, Any],
 ) -> SurrogateModel:
-    cfg = PaiNNConfig(**payload["config"])
+    fallback_cfg = PaiNNConfig(**payload["config"])
+    fallback_pool_tau = float(payload.get("pool_tau", fallback_cfg.tau_end))
+
+    ckpt_bytes = payload.get(LIGHTNING_CKPT_BYTES_KEY)
+    if isinstance(ckpt_bytes, (bytes, bytearray)) and len(ckpt_bytes) > 0:
+        model, cfg, _ = _load_from_lightning_ckpt_bytes(
+            bytes(ckpt_bytes),
+            target_type=target_type,
+            fallback_config=fallback_cfg,
+            fallback_pool_tau=fallback_pool_tau,
+        )
+        return PaiNNSurrogate(
+            model_type=ModelType.PAINN,
+            target_type=target_type,
+            feature_cols=feature_cols,
+            config=cfg,
+            model=model,
+            lightning_ckpt_bytes=bytes(ckpt_bytes),
+        )
+
     model = PaiNNDockingSurrogate(
-        hidden_dim=cfg.hidden_dim,
-        num_layers=cfg.num_layers,
-        num_rbf=cfg.num_rbf,
-        cutoff=cfg.cutoff,
-        max_z=cfg.max_z,
-        pool_tau=float(payload.get("pool_tau", cfg.tau_end)),
+        hidden_dim=fallback_cfg.hidden_dim,
+        num_layers=fallback_cfg.num_layers,
+        num_rbf=fallback_cfg.num_rbf,
+        cutoff=fallback_cfg.cutoff,
+        max_z=fallback_cfg.max_z,
+        pool_tau=fallback_pool_tau,
     )
-    model.load_state_dict(payload["state_dict"])
+    state_dict = _strip_model_prefix(payload["state_dict"])
+    model.load_state_dict(state_dict, strict=True)
     model.eval()
     return PaiNNSurrogate(
         model_type=ModelType.PAINN,
         target_type=target_type,
         feature_cols=feature_cols,
-        config=cfg,
+        config=fallback_cfg,
         model=model,
     )
 
@@ -170,6 +272,7 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         else ("16-mixed" if use_gpu else "32-true")
     )
 
+    lightning_ckpt_bytes: bytes | None = None
     fit_start_time = time.perf_counter()
     with tempfile.TemporaryDirectory(dir=data.scratch_dir) as ckpt_dir:
         ckpt_cb = ModelCheckpoint(
@@ -193,9 +296,11 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         trainer.fit(lit_module, datamodule=datamodule)
 
         if ckpt_cb.best_model_path and Path(ckpt_cb.best_model_path).is_file():
-            with torch.serialization.safe_globals([TargetType]):
+            best_ckpt_path = Path(ckpt_cb.best_model_path)
+            lightning_ckpt_bytes = best_ckpt_path.read_bytes()
+            with torch.serialization.safe_globals([TargetType, PaiNNConfig]):
                 best_lit = PaiNNLightningModule.load_from_checkpoint(
-                    ckpt_cb.best_model_path,
+                    best_ckpt_path,
                     config=cfg,
                     target_type=data.target_type,
                     threshold=data.threshold,
@@ -228,6 +333,7 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         feature_cols=[],
         config=cfg,
         model=trained_model,
+        lightning_ckpt_bytes=lightning_ckpt_bytes,
     )
 
     y_val_binary = compute_labels(val_raw_affinity, threshold=data.threshold)
@@ -246,6 +352,23 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
         "num_train_samples": len(train_ds),
         "metrics": val_metrics.to_dicts(),
     }
+
+
+def load_painn_from_checkpoint(ckpt_path: str | Path) -> PaiNNSurrogate:
+    lit = PaiNNLightningModule.load_from_checkpoint(
+        ckpt_path,
+        map_location="cpu",
+        weights_only=False,
+    )
+    lit.eval()
+    return PaiNNSurrogate(
+        model_type=ModelType.PAINN,
+        target_type=lit.target_type,
+        feature_cols=[],
+        config=lit.config,
+        model=lit.model,
+        lightning_ckpt_bytes=Path(ckpt_path).read_bytes(),
+    )
 
 
 register_model(

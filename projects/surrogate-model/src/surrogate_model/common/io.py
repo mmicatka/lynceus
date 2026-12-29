@@ -3,6 +3,9 @@
 
 import glob
 import os
+import pickle
+import shutil
+import tempfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
@@ -10,7 +13,6 @@ import joblib
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from lynceus_core.io.staged_io import staged_output
 from lynceus_core.logging import get_lynceus_logger
 
 from surrogate_model.common.model import (
@@ -37,16 +39,30 @@ def save_model(model: SurrogateModel, path: Path) -> None:
 
 def save_model_staged(
     model: SurrogateModel,
-    model_path: str | Path,
-    scratch_dir: str | None,
+    model_path: str,
+    scratch_dir: str | None = None,
 ) -> None:
     target = Path(model_path)
-    with staged_output(
-        target.parent,
-        transfers=STAGED_MODEL_TRANSFERS,
-        scratch_dir=scratch_dir,
-    ) as local_output:
-        save_model(model, local_output / target.name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.NamedTemporaryFile(dir=scratch_dir, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+
+    try:
+        if hasattr(model, "save_checkpoint") and callable(model.save_checkpoint):
+            model.save_checkpoint(tmp_path)
+        else:
+            payload = {
+                "model_type": str(model.model_type),
+                "target_type": str(model.target_type),
+                "feature_cols": model.feature_cols,
+                "payload": model.to_bundle(),
+            }
+            with tmp_path.open("wb") as f:
+                pickle.dump(payload, f)
+        shutil.move(str(tmp_path), str(target))
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def load_surrogate(model_path: str | Path | None) -> SurrogateModel | None:

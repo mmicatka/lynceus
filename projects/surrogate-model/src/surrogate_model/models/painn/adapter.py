@@ -37,7 +37,7 @@ class PaiNNConfig:
     margin: float = 0.25
     huber_delta: float = 1.0
     active_top_pct: float = 0.01
-    num_workers: int = 4
+    num_workers: int = 0
     single_conformer: bool = True
     remove_hs: bool = True
 

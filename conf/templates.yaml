@@ -69,6 +69,11 @@ x-defs:
       mount_path: /scratch
       size_limit: 10Gi
 
+    dshm_8gb: &dshm_8gb
+      mount_path: /dev/shm
+      size_limit: 8Gi
+      in_memory: true
+
   gpu:
     runtime: &gpu_runtime
       env:
@@ -207,7 +212,7 @@ templates:
     image: *surrogate_gpu_image
     resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
-    scratch: *scratch_10gb
+    scratch: *dshm_8gb
 
   run_docking:
     image: *docking_image

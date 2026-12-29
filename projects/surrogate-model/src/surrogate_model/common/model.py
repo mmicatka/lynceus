@@ -4,6 +4,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
@@ -57,6 +58,8 @@ class SurrogateModel(Protocol):
     def to_bundle(self) -> dict[str, Any]:
         """Returns a pure-CPU serializable dictionary for persistence."""
         ...
+
+    def save_checkpoint(self, path: Path) -> None: ...
 
 
 @dataclass(frozen=True)
