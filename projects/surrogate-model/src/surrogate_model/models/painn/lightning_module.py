@@ -63,13 +63,7 @@ class PaiNNLightningModule(L.LightningModule):
             pool_tau=resolved_tau,
         )
         if init_bias is not None:
-            readout_layers = [
-                m
-                for m in self.model.modules()
-                if isinstance(m, nn.Linear) and m.out_features == 1
-            ]
-            if readout_layers and readout_layers[-1].bias is not None:
-                readout_layers[-1].bias.data.fill_(float(init_bias))
+            self.model.output_bias.data.fill_(float(init_bias))
 
         self.criterion: nn.Module
         if resolved_target == TargetType.BINARY:
@@ -185,10 +179,22 @@ class PaiNNLightningModule(L.LightningModule):
         )
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
+        decay_params = []
+        no_decay_params = []
+        for name, param in self.named_parameters():
+            if not param.requires_grad:
+                continue
+            if param.ndim < 2 or "bias" in name:
+                no_decay_params.append(param)
+            else:
+                decay_params.append(param)
+
         optimizer = torch.optim.AdamW(
-            self.parameters(),
+            [
+                {"params": decay_params, "weight_decay": self.config.weight_decay},
+                {"params": no_decay_params, "weight_decay": 0.0},
+            ],
             lr=self.config.lr,
-            weight_decay=self.config.weight_decay,
         )
         max_epochs = self.trainer.max_epochs or self.config.max_epochs
         warmup = min(self.config.warmup_epochs, max(1, max_epochs - 1))

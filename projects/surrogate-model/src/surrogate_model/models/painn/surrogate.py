@@ -1,6 +1,5 @@
 # projects/surrogate-model/src/surrogate_model/models/painn/surrogate.py
 
-
 import gc
 import math
 import tempfile

@@ -136,6 +136,7 @@ class PaiNNDockingSurrogate(nn.Module):
             nn.SiLU(),
             nn.Linear(hidden_dim, 1),
         )
+        self.output_bias = nn.Parameter(torch.zeros(1))
 
     def _encode_conformers(
         self,
@@ -168,7 +169,7 @@ class PaiNNDockingSurrogate(nn.Module):
 
         atom_scores = self.readout(s).squeeze(-1)  # (M, N)
         atom_scores = atom_scores * atom_mask.to(atom_scores.dtype)
-        return atom_scores.sum(dim=-1)  # (M,)
+        return atom_scores.sum(dim=-1) + self.output_bias  # (M,)
 
     def forward(
         self,
