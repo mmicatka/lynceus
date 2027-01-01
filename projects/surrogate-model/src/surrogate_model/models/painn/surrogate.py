@@ -1,5 +1,6 @@
 # projects/surrogate-model/src/surrogate_model/models/painn/surrogate.py
 
+
 import gc
 import math
 import tempfile
@@ -14,6 +15,7 @@ import polars as pl
 import pyarrow as pa
 import torch
 from lightning.pytorch.callbacks import LearningRateMonitor, ModelCheckpoint
+from lightning.pytorch.loggers import CSVLogger
 from lynceus_core.logging import get_lynceus_logger
 
 from surrogate_model.common.data import compute_labels
@@ -366,6 +368,8 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
     )
 
     with tempfile.TemporaryDirectory(dir=data.scratch_dir) as ckpt_dir:
+        csv_logger = CSVLogger(save_dir=ckpt_dir, name="painn_logs")
+        epoch_logger = EpochMetricsLogger()
         ckpt_cb = ModelCheckpoint(
             dirpath=ckpt_dir,
             filename="best",
@@ -373,8 +377,6 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
             mode="max",
             save_top_k=1,
         )
-
-        epoch_logger = EpochMetricsLogger()
         trainer = L.Trainer(
             max_epochs=cfg.max_epochs,
             accelerator="gpu" if use_gpu else "cpu",
@@ -387,7 +389,7 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
                 epoch_logger,
                 LearningRateMonitor(logging_interval="epoch"),
             ],
-            logger=False,
+            logger=csv_logger,
             default_root_dir=ckpt_dir,
             enable_model_summary=False,
             enable_progress_bar=False,
