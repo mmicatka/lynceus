@@ -43,6 +43,7 @@ def surrogate_sample_template(
     num_uncertain: int,
     num_random: int,
     model_path: str,
+    model_type: str,
     exclude_inputs: list[str],
 ) -> None:
     import os
@@ -65,6 +66,8 @@ def surrogate_sample_template(
         command += [
             "--model",
             os.path.join(base_path, model_path),
+            "--model-type",
+            model_type,
             "--num-top",
             str(num_top),
             "--num-uncertain",

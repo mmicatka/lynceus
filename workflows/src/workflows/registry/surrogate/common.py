@@ -56,6 +56,7 @@ class SampleSpec:
             "num_uncertain": self.num_uncertain,
             "num_random": self.num_random,
             "model_path": self.model_path or "",
+            "model_type": self.model_type or "",
             "exclude_inputs": list(self.exclude_inputs),
         }
 
