@@ -1,6 +1,7 @@
 # projects/surrogate-model/src/surrogate_model/common/io.py
 
 
+import errno
 import glob
 import os
 import pickle
@@ -37,6 +38,12 @@ def save_model(model: SurrogateModel, path: Path) -> None:
     logger.info("Model saved successfully", path=str(path))
 
 
+def _write_direct_stream(src: Path, target: Path) -> None:
+    with src.open("rb") as rfp, target.open("wb") as wfp:
+        shutil.copyfileobj(rfp, wfp, length=1024 * 1024)
+        wfp.flush()
+
+
 def save_model_staged(
     model: SurrogateModel,
     model_path: str,
@@ -45,7 +52,12 @@ def save_model_staged(
     target = Path(model_path)
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.NamedTemporaryFile(dir=scratch_dir, delete=False) as tmp:
+    stage_root: Path | None = None
+    if scratch_dir is not None:
+        stage_root = Path(scratch_dir)
+        stage_root.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.NamedTemporaryFile(dir=stage_root, delete=False) as tmp:
         tmp_path = Path(tmp.name)
 
     try:
@@ -60,7 +72,13 @@ def save_model_staged(
             }
             with tmp_path.open("wb") as f:
                 pickle.dump(payload, f)
-        shutil.move(str(tmp_path), str(target))
+
+        try:
+            os.replace(tmp_path, target)
+        except OSError as exc:
+            if exc.errno not in (errno.EXDEV, errno.EIO, errno.EPERM):
+                raise
+            _write_direct_stream(tmp_path, target)
     finally:
         tmp_path.unlink(missing_ok=True)
 

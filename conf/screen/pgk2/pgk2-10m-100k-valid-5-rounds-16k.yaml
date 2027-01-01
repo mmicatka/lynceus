@@ -55,7 +55,6 @@ filter:
         num_layers: 4
         num_rbf: 20
         cutoff: 5.0
-        lr: 0.001
         max_epochs: 40
         batch_size: 128
         single_conformer: true

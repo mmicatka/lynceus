@@ -28,7 +28,7 @@ class PaiNNConfig:
     max_epochs: int = 40
     batch_size: int = 64
     val_batch_size: int = 64
-    grad_accum_steps: int = 4
+    grad_accum_steps: int = 1
     max_grad_norm: float = 1.0
     tau_start: float = 0.50
     tau_end: float = 0.15

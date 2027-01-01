@@ -47,7 +47,7 @@ $(BUILD_TARGETS): build-%:
 		-f projects/$(project)/Dockerfile \
 		-t $(image) .
 
-$(PUSH_TARGETS): push-%: build-%
+$(PUSH_TARGETS): push-%:
 	docker push $(image)
 
 $(BUILD_AND_PUSH_TARGETS): build-and-push-%: push-%

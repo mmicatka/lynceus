@@ -23,7 +23,6 @@ from workflows.config.k8s import (
 )
 from workflows.config.templates import TemplateName, TemplatesConfig, TemplateSpec
 
-SCRATCH_VOLUME_NAME = "scratch"
 MEMORY_MEDIUM = "Memory"
 GPU_RESOURCE_NAME = "nvidia.com/gpu"
 
@@ -59,7 +58,7 @@ def _to_hera_resources(spec: ResourceSpec) -> Resources:
 
 def _to_hera_scratch_volume(config: ScratchConfig) -> EmptyDirVolume:
     return EmptyDirVolume(
-        name=SCRATCH_VOLUME_NAME,
+        name=config.name,
         mount_path=config.mount_path,
         size_limit=_to_hera_quantity(config.size_limit),
         medium=MEMORY_MEDIUM if config.in_memory else None,
@@ -93,10 +92,10 @@ class TemplateFactory:
     def _volumes_for(
         self, template: TemplateSpec
     ) -> list[ExistingVolume | EmptyDirVolume]:
-        volumes: list[ExistingVolume | EmptyDirVolume] = [_to_hera_volume(self.volume)]
-        if template.scratch is not None:
-            volumes.append(_to_hera_scratch_volume(template.scratch))
-        return volumes
+        return [
+            _to_hera_volume(self.volume),
+            *(_to_hera_scratch_volume(s) for s in template.scratch),
+        ]
 
     def build(
         self,

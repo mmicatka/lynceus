@@ -58,18 +58,29 @@ class TemplateName(StrEnum):
 class TemplateSpec(StrictModel):
     image: ImageConfig
     resources: ResourceSpec
-    scratch: ScratchConfig | None = None
+    scratch: tuple[ScratchConfig, ...] = ()
     env: Mapping[str, str] = Field(default_factory=dict)
     node_selector: Mapping[str, str] = Field(default_factory=dict)
     tolerations: tuple[TolerationConfig, ...] = ()
     runtime_class_name: str | None = None
     retry_strategy: RetryStrategy | None = RETRY_STRATEGY
 
+    @model_validator(mode="after")
+    def _validate_scratch_volumes(self) -> Self:
+        seen_names: set[str] = set()
+        seen_mounts: set[str] = set()
+        for item in self.scratch:
+            if item.name in seen_names:
+                raise ValueError(f"duplicate scratch volume name: {item.name!r}")
+            if item.mount_path in seen_mounts:
+                raise ValueError(f"duplicate scratch mount_path: {item.mount_path!r}")
+            seen_names.add(item.name)
+            seen_mounts.add(item.mount_path)
+        return self
+
     @property
-    def scratch_path(self) -> str:
-        if self.scratch is None:
-            raise ValueError("scratch is not configured for this template")
-        return self.scratch.mount_path
+    def scratch_paths(self) -> tuple[str, ...]:
+        return tuple(item.mount_path for item in self.scratch)
 
 
 class TemplatesConfig(StrictModel):
@@ -88,13 +99,16 @@ class TemplatesConfig(StrictModel):
         conflicting = sorted(
             name.value
             for name, template in self.templates.items()
-            if template.scratch is not None
-            and template.scratch.is_within(self.volume.mount_path)
+            if any(
+                item.name == self.volume.name or item.is_within(self.volume.mount_path)
+                for item in template.scratch
+            )
         )
         if conflicting:
             raise ValueError(
-                f"scratch mount_path must not equal or sit under volume mount_path "
-                f"{self.volume.mount_path!r}, conflicting templates: {conflicting}"
+                f"scratch volumes must not collide with volume {self.volume.name!r} "
+                f"or mount under {self.volume.mount_path!r}, "
+                f"conflicting templates: {conflicting}"
             )
         return self
 
