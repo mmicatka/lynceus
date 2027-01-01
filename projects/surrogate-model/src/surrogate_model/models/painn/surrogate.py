@@ -56,6 +56,77 @@ class PaiNNSurrogate:
     requires_conformers: bool = True
     lightning_ckpt_bytes: bytes | None = None
 
+    @classmethod
+    def load(cls, path: Path) -> "PaiNNSurrogate":
+        ckpt_path = Path(path)
+        with torch.serialization.safe_globals([TargetType, PaiNNConfig]):
+            lit = PaiNNLightningModule.load_from_checkpoint(
+                ckpt_path,
+                map_location="cpu",
+                weights_only=False,
+            )
+            ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+
+        lit.eval()
+
+        hparams = getattr(lit, "hparams", None)
+        raw_hparams = ckpt.get("hyper_parameters", {}) if isinstance(ckpt, dict) else {}
+
+        raw_target = getattr(lit, "target_type", None)
+        if raw_target is None and hparams is not None:
+            raw_target = hparams.get("target_type")
+        if raw_target is None and isinstance(raw_hparams, dict):
+            raw_target = raw_hparams.get("target_type")
+        target_type = _resolve_target_type(raw_target, TargetType.REGRESSION)
+
+        raw_cfg = getattr(lit, "config", None)
+        if raw_cfg is None and hparams is not None:
+            raw_cfg = hparams.get("config")
+        if raw_cfg is None and isinstance(raw_hparams, dict):
+            raw_cfg = raw_hparams.get("config")
+        config = _resolve_painn_config(raw_cfg, PaiNNConfig())
+
+        model = getattr(lit, "model", None)
+        if model is None:
+            raise AttributeError(
+                "PaiNNLightningModule does not expose a 'model' attribute"
+            )
+        model.eval()
+
+        return cls(
+            model_type=ModelType.PAINN,
+            target_type=target_type,
+            feature_cols=[],
+            config=config,
+            model=model,
+            lightning_ckpt_bytes=ckpt_path.read_bytes(),
+        )
+
+    def save(self, path: Path) -> None:
+        if self.lightning_ckpt_bytes is not None:
+            path.write_bytes(self.lightning_ckpt_bytes)
+            return
+
+        lit = PaiNNLightningModule(
+            config=self.config,
+            target_type=self.target_type,
+            threshold=0.0,
+        )
+        lit.model.load_state_dict(self.model.state_dict(), strict=True)
+        torch.save(
+            {
+                "state_dict": lit.state_dict(),
+                "hyper_parameters": {
+                    "config": asdict(self.config),
+                    "target_type": str(self.target_type),
+                    "threshold": 0.0,
+                    "pool_tau": float(self.model.pool_tau),
+                },
+            },
+            path,
+            _use_new_zipfile_serialization=True,
+        )
+
     def _raw_to_scores(self, raw: np.ndarray) -> np.ndarray:
         if self.target_type == TargetType.BINARY:
             return (1.0 / (1.0 + np.exp(-raw))).astype(np.float32)
@@ -100,31 +171,6 @@ class PaiNNSurrogate:
         if self.lightning_ckpt_bytes is not None:
             bundle[LIGHTNING_CKPT_BYTES_KEY] = self.lightning_ckpt_bytes
         return bundle
-
-    def save_checkpoint(self, path: Path) -> None:
-        if self.lightning_ckpt_bytes is not None:
-            path.write_bytes(self.lightning_ckpt_bytes)
-            return
-
-        lit = PaiNNLightningModule(
-            config=self.config,
-            target_type=self.target_type,
-            threshold=0.0,
-        )
-        lit.model.load_state_dict(self.model.state_dict(), strict=True)
-        torch.save(
-            {
-                "state_dict": lit.state_dict(),
-                "hyper_parameters": {
-                    "config": asdict(self.config),
-                    "target_type": str(self.target_type),
-                    "threshold": 0.0,
-                    "pool_tau": float(self.model.pool_tau),
-                },
-            },
-            path,
-            _use_new_zipfile_serialization=True,
-        )
 
 
 def _strip_model_prefix(state_dict: dict[str, Any]) -> dict[str, Any]:
@@ -410,50 +456,6 @@ def _resolve_painn_config(value: Any, fallback: PaiNNConfig) -> PaiNNConfig:
     if isinstance(value, dict):
         return PaiNNConfig(**value)
     return fallback
-
-
-def load_painn_from_checkpoint(ckpt_path: str | Path) -> PaiNNSurrogate:
-    path = Path(ckpt_path)
-    with torch.serialization.safe_globals([TargetType, PaiNNConfig]):
-        lit = PaiNNLightningModule.load_from_checkpoint(
-            path,
-            map_location="cpu",
-            weights_only=False,
-        )
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
-
-    lit.eval()
-
-    hparams = getattr(lit, "hparams", None)
-    raw_hparams = ckpt.get("hyper_parameters", {}) if isinstance(ckpt, dict) else {}
-
-    raw_target = getattr(lit, "target_type", None)
-    if raw_target is None and hparams is not None:
-        raw_target = hparams.get("target_type")
-    if raw_target is None and isinstance(raw_hparams, dict):
-        raw_target = raw_hparams.get("target_type")
-    target_type = _resolve_target_type(raw_target, TargetType.REGRESSION)
-
-    raw_cfg = getattr(lit, "config", None)
-    if raw_cfg is None and hparams is not None:
-        raw_cfg = hparams.get("config")
-    if raw_cfg is None and isinstance(raw_hparams, dict):
-        raw_cfg = raw_hparams.get("config")
-    config = _resolve_painn_config(raw_cfg, PaiNNConfig())
-
-    model = getattr(lit, "model", None)
-    if model is None:
-        raise AttributeError("PaiNNLightningModule does not expose a 'model' attribute")
-    model.eval()
-
-    return PaiNNSurrogate(
-        model_type=ModelType.PAINN,
-        target_type=target_type,
-        feature_cols=[],
-        config=config,
-        model=model,
-        lightning_ckpt_bytes=path.read_bytes(),
-    )
 
 
 register_model(

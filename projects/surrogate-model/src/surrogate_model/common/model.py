@@ -1,14 +1,16 @@
 # projects/surrogate-model/src/surrogate_model/common/model.py
 
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 import pyarrow as pa
+
+from surrogate_model.common.data import TrainData
 
 
 class ModelType(StrEnum):
@@ -24,21 +26,6 @@ class TargetType(StrEnum):
 DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
 
 
-@dataclass(frozen=True)
-class TrainData:
-    train_features_paths: list[str]
-    train_labels_paths: list[str]
-    validation_features_path: str | None
-    validation_labels_path: str
-    features: list[str]
-    threshold: float
-    random_seed: int
-    target_type: TargetType
-    eval_percents: Sequence[float]
-    scratch_dir: str | None = None
-    hyperparameters: dict[str, Any] = field(default_factory=dict)
-
-
 class SurrogateModel(Protocol):
     model_type: ModelType
     target_type: TargetType
@@ -49,17 +36,11 @@ class SurrogateModel(Protocol):
         self,
         featurized_chunk: pa.Table,
         eligible: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Returns 1D float32 scores for eligible rows where higher = stronger binder.
-        """
-        ...
+    ) -> np.ndarray: ...
 
-    def to_bundle(self) -> dict[str, Any]:
-        """Returns a pure-CPU serializable dictionary for persistence."""
-        ...
+    def to_bundle(self) -> dict[str, Any]: ...
 
-    def save_checkpoint(self, path: Path) -> None: ...
+    def save(self, path: Path) -> None: ...
 
     @classmethod
     def load(cls, path: Path) -> "SurrogateModel": ...
@@ -74,6 +55,7 @@ class ModelSpec:
     requires_conformers: bool
     train_fn: Callable[[TrainData], tuple[SurrogateModel, dict[str, Any]]]
     from_bundle_fn: Callable[[TargetType, list[str], dict[str, Any]], SurrogateModel]
+    load_fn: Callable[[Path], SurrogateModel]
     default_config_fn: Callable[[TargetType], dict[str, Any]]
 
 

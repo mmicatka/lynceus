@@ -3,7 +3,6 @@
 import errno
 import glob
 import os
-import pickle
 import shutil
 import tempfile
 from collections.abc import Iterable, Iterator
@@ -57,18 +56,7 @@ def save_model_staged(
         tmp_path = Path(tmp.name)
 
     try:
-        if hasattr(model, "save_checkpoint") and callable(model.save_checkpoint):
-            model.save_checkpoint(tmp_path)
-        else:
-            payload = {
-                "model_type": str(model.model_type),
-                "target_type": str(model.target_type),
-                "feature_cols": model.feature_cols,
-                "payload": model.to_bundle(),
-            }
-            with tmp_path.open("wb") as f:
-                pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
-
+        model.save(tmp_path)
         try:
             os.replace(tmp_path, target)
         except OSError as exc:
