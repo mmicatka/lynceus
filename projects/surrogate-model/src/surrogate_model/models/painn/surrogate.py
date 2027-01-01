@@ -272,7 +272,25 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
     )
 
     lightning_ckpt_bytes: bytes | None = None
+
     fit_start_time = time.perf_counter()
+    best_model_score: float | None = None
+    checkpoint_restored = False
+
+    logger.info(
+        "Starting PaiNN training",
+        model_type=str(ModelType.PAINN),
+        target_type=str(data.target_type),
+        train_samples=len(train_ds),
+        val_samples=len(val_ds),
+        seed=data.random_seed,
+        precision=precision,
+        max_epochs=cfg.max_epochs,
+        grad_accum_steps=cfg.grad_accum_steps,
+        init_bias=round(init_bias, 5),
+        monitor="val/bedroc_160_9",
+    )
+
     with tempfile.TemporaryDirectory(dir=data.scratch_dir) as ckpt_dir:
         ckpt_cb = ModelCheckpoint(
             dirpath=ckpt_dir,
@@ -291,8 +309,12 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
             callbacks=[ckpt_cb, LearningRateMonitor(logging_interval="epoch")],
             default_root_dir=ckpt_dir,
             enable_model_summary=False,
+            enable_progress_bar=False,
         )
         trainer.fit(lit_module, datamodule=datamodule)
+
+        if ckpt_cb.best_model_score is not None:
+            best_model_score = float(ckpt_cb.best_model_score.detach().cpu().item())
 
         if ckpt_cb.best_model_path and Path(ckpt_cb.best_model_path).is_file():
             best_ckpt_path = Path(ckpt_cb.best_model_path)
@@ -306,8 +328,14 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
                     map_location="cpu",
                 )
             trained_model = best_lit.model
+            checkpoint_restored = True
             del best_lit
         else:
+            logger.warning(
+                "No best checkpoint found; falling back to final epoch weights",
+                model_type=str(ModelType.PAINN),
+                monitor="val/bedroc_160_9",
+            )
             trained_model = lit_module.model.cpu()
 
     del trainer, lit_module, datamodule
@@ -318,12 +346,19 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
     trained_model = trained_model.to("cuda" if use_gpu else "cpu")
     trained_model.eval()
 
+    fit_duration_s = round(time.perf_counter() - fit_start_time, 3)
     logger.info(
         "Trained model",
         model_type=str(ModelType.PAINN),
         target_type=str(data.target_type),
-        samples=len(train_ds),
-        duration_seconds=round(time.perf_counter() - fit_start_time, 3),
+        train_samples=len(train_ds),
+        val_samples=len(val_ds),
+        checkpoint_restored=checkpoint_restored,
+        best_val_bedroc_160_9=(
+            round(best_model_score, 5) if best_model_score is not None else None
+        ),
+        ckpt_bytes=len(lightning_ckpt_bytes) if lightning_ckpt_bytes else 0,
+        duration_seconds=fit_duration_s,
     )
 
     surrogate = PaiNNSurrogate(
@@ -336,15 +371,23 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
     )
 
     y_val_binary = compute_labels(val_raw_affinity, threshold=data.threshold)
+    val_scores = surrogate.predict_dataset(val_ds)
     val_metrics = evaluation_metrics(
         y_val_binary,
-        surrogate.predict_dataset(val_ds),
+        val_scores,
         percents=data.eval_percents,
     )
+    metrics_rows = val_metrics.to_dicts()
+    summary_metrics = metrics_rows[0] if len(metrics_rows) == 1 else metrics_rows
+
     logger.info(
         "Evaluation metrics generated",
         dataset_name="Validation",
-        metrics=val_metrics,
+        val_samples=len(val_ds),
+        val_positives=int(np.sum(y_val_binary)),
+        score_min=float(np.min(val_scores)) if len(val_scores) else None,
+        score_max=float(np.max(val_scores)) if len(val_scores) else None,
+        metrics=summary_metrics,
     )
 
     return surrogate, {
@@ -353,20 +396,63 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
     }
 
 
+def _resolve_target_type(value: Any, fallback: TargetType) -> TargetType:
+    if isinstance(value, TargetType):
+        return value
+    if isinstance(value, str):
+        return TargetType(value)
+    return fallback
+
+
+def _resolve_painn_config(value: Any, fallback: PaiNNConfig) -> PaiNNConfig:
+    if isinstance(value, PaiNNConfig):
+        return value
+    if isinstance(value, dict):
+        return PaiNNConfig(**value)
+    return fallback
+
+
 def load_painn_from_checkpoint(ckpt_path: str | Path) -> PaiNNSurrogate:
-    lit = PaiNNLightningModule.load_from_checkpoint(
-        ckpt_path,
-        map_location="cpu",
-        weights_only=False,
-    )
+    path = Path(ckpt_path)
+    with torch.serialization.safe_globals([TargetType, PaiNNConfig]):
+        lit = PaiNNLightningModule.load_from_checkpoint(
+            path,
+            map_location="cpu",
+            weights_only=False,
+        )
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+
     lit.eval()
+
+    hparams = getattr(lit, "hparams", None)
+    raw_hparams = ckpt.get("hyper_parameters", {}) if isinstance(ckpt, dict) else {}
+
+    raw_target = getattr(lit, "target_type", None)
+    if raw_target is None and hparams is not None:
+        raw_target = hparams.get("target_type")
+    if raw_target is None and isinstance(raw_hparams, dict):
+        raw_target = raw_hparams.get("target_type")
+    target_type = _resolve_target_type(raw_target, TargetType.REGRESSION)
+
+    raw_cfg = getattr(lit, "config", None)
+    if raw_cfg is None and hparams is not None:
+        raw_cfg = hparams.get("config")
+    if raw_cfg is None and isinstance(raw_hparams, dict):
+        raw_cfg = raw_hparams.get("config")
+    config = _resolve_painn_config(raw_cfg, PaiNNConfig())
+
+    model = getattr(lit, "model", None)
+    if model is None:
+        raise AttributeError("PaiNNLightningModule does not expose a 'model' attribute")
+    model.eval()
+
     return PaiNNSurrogate(
         model_type=ModelType.PAINN,
-        target_type=lit.target_type,
+        target_type=target_type,
         feature_cols=[],
-        config=lit.config,
-        model=lit.model,
-        lightning_ckpt_bytes=Path(ckpt_path).read_bytes(),
+        config=config,
+        model=model,
+        lightning_ckpt_bytes=path.read_bytes(),
     )
 
 
