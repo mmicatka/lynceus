@@ -46,6 +46,34 @@ LIGHTNING_CKPT_BYTES_KEY = "lightning_ckpt_bytes"
 MODEL_PREFIX = "model."
 
 
+class EpochMetricsLogger(L.Callback):
+    def on_validation_epoch_end(
+        self, trainer: L.Trainer, pl_module: L.LightningModule
+    ) -> None:
+        if trainer.sanity_checking:
+            return
+
+        metrics: dict[str, float] = {}
+        for key, val in trainer.callback_metrics.items():
+            if isinstance(val, torch.Tensor) and val.numel() == 1:
+                metrics[key] = round(float(val.detach().cpu().item()), 5)
+
+        if not metrics:
+            return
+
+        lr = None
+        if trainer.optimizers:
+            lr = trainer.optimizers[0].param_groups[0].get("lr")
+
+        logger.info(
+            "Epoch metrics",
+            epoch=trainer.current_epoch,
+            step=trainer.global_step,
+            lr=round(float(lr), 7) if lr is not None else None,
+            **metrics,
+        )
+
+
 @dataclass
 class PaiNNSurrogate:
     model_type: ModelType
@@ -345,6 +373,8 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
             mode="max",
             save_top_k=1,
         )
+
+        epoch_logger = EpochMetricsLogger()
         trainer = L.Trainer(
             max_epochs=cfg.max_epochs,
             accelerator="gpu" if use_gpu else "cpu",
@@ -352,11 +382,17 @@ def _train_painn(data: TrainData) -> tuple[SurrogateModel, dict[str, Any]]:
             precision=precision,
             gradient_clip_val=cfg.max_grad_norm,
             accumulate_grad_batches=cfg.grad_accum_steps,
-            callbacks=[ckpt_cb, LearningRateMonitor(logging_interval="epoch")],
+            callbacks=[
+                ckpt_cb,
+                epoch_logger,
+                LearningRateMonitor(logging_interval="epoch"),
+            ],
+            logger=False,
             default_root_dir=ckpt_dir,
             enable_model_summary=False,
             enable_progress_bar=False,
         )
+
         trainer.fit(lit_module, datamodule=datamodule)
 
         if ckpt_cb.best_model_score is not None:

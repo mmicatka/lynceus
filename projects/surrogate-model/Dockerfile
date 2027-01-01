@@ -1,6 +1,7 @@
 # projects/surrogate-model/Dockerfile
 
 ARG BASE_TARGET=cpu
+ARG INSTALL_EDITABLE=0
 
 FROM python:3.14-slim-trixie AS runtime-cpu
 ENV DEBIAN_FRONTEND=noninteractive
@@ -40,12 +41,21 @@ COPY libs/lynceus-core ./libs/lynceus-core
 COPY projects/surrogate-model ./projects/surrogate-model
 
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-editable --package surrogate-model
+    if [ "$INSTALL_EDITABLE" = "1" ]; then \
+    uv sync --frozen --package surrogate-model --no-build-isolation --offline || \
+    uv sync --frozen --package surrogate-model; \
+    else \
+    uv sync --frozen --no-editable --package surrogate-model; \
+    fi
 
 FROM runtime-${BASE_TARGET} AS app
 
 COPY --from=builder /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:${PATH}"
+COPY --from=builder /app/libs/lynceus-core /app/libs/lynceus-core
+COPY --from=builder /app/projects/surrogate-model /app/projects/surrogate-model
+
+ENV PATH="/app/.venv/bin:${PATH}" \
+    PYTHONPATH="/app/libs/lynceus-core/src:/app/projects/surrogate-model/src"
 
 WORKDIR /app
 ENTRYPOINT []

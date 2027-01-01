@@ -223,7 +223,7 @@ templates:
     <<: *gpu_runtime
     scratch:
       - *dshm_8gb
-      - *scratch_50gb
+      - *scratch_10gb
 
   run_docking:
     image: *docking_image
