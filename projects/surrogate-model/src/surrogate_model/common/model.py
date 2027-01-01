@@ -61,6 +61,9 @@ class SurrogateModel(Protocol):
 
     def save_checkpoint(self, path: Path) -> None: ...
 
+    @classmethod
+    def load(cls, path: Path) -> "SurrogateModel": ...
+
 
 @dataclass(frozen=True)
 class ModelSpec:
