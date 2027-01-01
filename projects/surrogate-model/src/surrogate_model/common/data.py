@@ -2,6 +2,7 @@
 
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Sequence
 
 import numpy as np
@@ -9,9 +10,12 @@ import polars as pl
 from numpy.typing import DTypeLike
 from polars.lazyframe.frame import LazyFrame
 
-from surrogate_model.common.model import TargetType
-
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
+
+
+class TargetType(StrEnum):
+    BINARY = "binary"
+    REGRESSION = "regression"
 
 
 @dataclass(frozen=True)

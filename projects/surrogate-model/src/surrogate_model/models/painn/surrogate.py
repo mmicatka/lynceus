@@ -467,6 +467,7 @@ register_model(
         requires_conformers=True,
         train_fn=_train_painn,
         from_bundle_fn=_from_painn_bundle,
+        load_fn=PaiNNSurrogate.load,
         default_config_fn=lambda _tt: asdict(PaiNNConfig()),
     )
 )

@@ -10,17 +10,13 @@ from typing import Any, Protocol
 import numpy as np
 import pyarrow as pa
 
-from surrogate_model.common.data import TrainData
+from surrogate_model.common.data import TargetType, TrainData
+from surrogate_model.common.io import publish_staged
 
 
 class ModelType(StrEnum):
     LIGHTGBM = "lightgbm"
     PAINN = "painn"
-
-
-class TargetType(StrEnum):
-    BINARY = "binary"
-    REGRESSION = "regression"
 
 
 DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
@@ -90,18 +86,20 @@ def resolve_target_type(
     return target
 
 
-def serialize_surrogate(model: SurrogateModel) -> dict[str, Any]:
-    return {
-        "model_type": str(model.model_type),
-        "target_type": str(model.target_type),
-        "feature_cols": list(model.feature_cols),
-        "payload": model.to_bundle(),
-    }
+def save_surrogate(
+    model: SurrogateModel,
+    model_path: str | Path,
+    scratch_dir: str | None = None,
+) -> None:
+    publish_staged(model_path, model.save, scratch_dir=scratch_dir)
 
 
-def deserialize_surrogate(bundle: dict[str, Any]) -> SurrogateModel:
-    model_type = ModelType(bundle["model_type"])
-    target_type = TargetType(bundle["target_type"])
-    feature_cols = list(bundle.get("feature_cols", []))
+def load_surrogate(
+    model_path: str | Path,
+    model_type: ModelType | None = None,
+) -> SurrogateModel:
+    path = Path(model_path)
+    if model_type is None:
+        model_type = ModelType.PAINN if path.suffix == ".ckpt" else ModelType.LIGHTGBM
     spec = get_model_spec(model_type)
-    return spec.from_bundle_fn(target_type, feature_cols, bundle["payload"])
+    return spec.load_fn(path)

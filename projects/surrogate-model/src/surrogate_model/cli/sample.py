@@ -16,13 +16,12 @@ from surrogate_model.common.cli import features_option, model_type_option
 from surrogate_model.common.io import (
     DEFAULT_BATCH_SIZE,
     count_rows,
-    load_surrogate,
     resolve_parquet_files,
     verify_written,
     write_selection,
 )
 from surrogate_model.common.manifest import input_manifest, is_up_to_date
-from surrogate_model.common.model import ModelType, SurrogateModel
+from surrogate_model.common.model import ModelType, SurrogateModel, load_surrogate
 from surrogate_model.common.selection import (
     Selection,
     SelectionParams,

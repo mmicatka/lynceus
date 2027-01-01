@@ -7,15 +7,12 @@ import shutil
 import tempfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 from lynceus_core.logging import get_lynceus_logger
-
-from surrogate_model.common.model import (
-    SurrogateModel,
-)
 
 PARQUET_PATTERN = "*.parquet"
 CONFORMERS_COLUMN = "mol_binary"
@@ -26,25 +23,23 @@ STAGED_MODEL_TRANSFERS = 1
 logger = get_lynceus_logger()
 
 
-def save_model(model: SurrogateModel, path: Path) -> None:
-    logger.info("Saving model", path=str(path))
-    save_model_staged(model, str(path), scratch_dir=str(path.parent))
-    logger.info("Model saved successfully", path=str(path))
-
-
 def _write_direct_stream(src: Path, target: Path) -> None:
     with src.open("rb") as rfp, target.open("wb") as wfp:
         shutil.copyfileobj(rfp, wfp, length=1024 * 1024)
         wfp.flush()
-        os.fsync(wfp.fileno())
+        try:
+            os.fsync(wfp.fileno())
+        except OSError as exc:
+            if exc.errno not in (errno.EINVAL, errno.EROFS):
+                raise
 
 
-def save_model_staged(
-    model: SurrogateModel,
-    model_path: str,
+def publish_staged(
+    target_path: str | Path,
+    write_fn: Callable[[Path], None],
     scratch_dir: str | None = None,
 ) -> None:
-    target = Path(model_path)
+    target = Path(target_path)
     target.parent.mkdir(parents=True, exist_ok=True)
 
     stage_root: Path | None = None
@@ -56,7 +51,7 @@ def save_model_staged(
         tmp_path = Path(tmp.name)
 
     try:
-        model.save(tmp_path)
+        write_fn(tmp_path)
         try:
             os.replace(tmp_path, target)
         except OSError as exc:
