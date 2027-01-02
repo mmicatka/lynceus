@@ -1,10 +1,9 @@
 # just/workflows.just
 
-
 set shell := ["bash", "-euo", "pipefail", "-c"]
 set dotenv-load := true
 
-repo_root := source_directory() / ".."
+repo_root := clean(source_directory() / "..")
 
 configs_dir := env("CONFIGS_DIR", repo_root + "/configs")
 templates_config := env("TEMPLATES_CONFIG", configs_dir + "/infra/templates.yaml")
@@ -15,6 +14,14 @@ out_dir := env("OUT_DIR", repo_root + "/workflows/manifests")
 
 workflows := "load-candidates-workflow sample-candidates-workflow preprocess-candidates-workflow featurize-candidates-workflow targets-workflow surrogate-stage1-workflow surrogate-stage2-workflow"
 config_suffix := file_stem(screen_config) + "_" + file_stem(templates_config)
+
+# List configured workflows and expected manifest paths
+list:
+    #!/usr/bin/env bash
+    echo "WORKFLOWS"
+    for wf in {{workflows}}; do
+        echo "  $wf"
+    done
 
 # Generate Argo workflow manifests
 generate priority="" pod_priority_class="":

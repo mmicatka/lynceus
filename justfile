@@ -8,8 +8,15 @@ mod workflows 'just/workflows.just'
 
 namespace := env("NAMESPACE", "workflows")
 
-default:
+default: list
+
+list:
     @just --list
+    @echo ""
+    @echo "images:"
+    @just images list
+    @echo ""
+    @just workflows list
 
 setup-argo:
     $(which make) -C infra/argo all WORKFLOW_NAMESPACE="{{namespace}}"
