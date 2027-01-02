@@ -2,6 +2,8 @@
 
 
 import math
+from dataclasses import asdict
+from typing import Any
 
 import lightning as L
 import numpy as np
@@ -26,43 +28,52 @@ from surrogate_model.models.painn.model import (
 class PaiNNLightningModule(L.LightningModule):
     def __init__(
         self,
-        config: PaiNNConfig,
-        target_type: TargetType,
+        config: PaiNNConfig | dict[str, Any],
+        target_type: TargetType | str,
         threshold: float,
         init_bias: float | None = None,
+        pool_tau: float | None = None,
     ) -> None:
         super().__init__()
-        self.save_hyperparameters(ignore=["config"])
-        self.config = config
-        self.target_type = target_type
-        self.threshold = threshold
+        cfg = PaiNNConfig(**config) if isinstance(config, dict) else config
+        resolved_target = (
+            TargetType(target_type) if isinstance(target_type, str) else target_type
+        )
+        resolved_tau = float(cfg.tau_start if pool_tau is None else pool_tau)
+
+        self.config = cfg
+        self.target_type = resolved_target
+        self.threshold = float(threshold)
+        self.save_hyperparameters(
+            {
+                "config": asdict(cfg),
+                "target_type": str(resolved_target),
+                "threshold": self.threshold,
+                "pool_tau": resolved_tau,
+                "init_bias": init_bias,
+            }
+        )
 
         self.model = PaiNNDockingSurrogate(
-            hidden_dim=config.hidden_dim,
-            num_layers=config.num_layers,
-            num_rbf=config.num_rbf,
-            cutoff=config.cutoff,
-            max_z=config.max_z,
-            pool_tau=config.tau_start,
+            hidden_dim=cfg.hidden_dim,
+            num_layers=cfg.num_layers,
+            num_rbf=cfg.num_rbf,
+            cutoff=cfg.cutoff,
+            max_z=cfg.max_z,
+            pool_tau=resolved_tau,
         )
         if init_bias is not None:
-            readout_layers = [
-                m
-                for m in self.model.modules()
-                if isinstance(m, nn.Linear) and m.out_features == 1
-            ]
-            if readout_layers and readout_layers[-1].bias is not None:
-                readout_layers[-1].bias.data.fill_(float(init_bias))
+            self.model.output_bias.data.fill_(float(init_bias))
 
         self.criterion: nn.Module
-        if target_type == TargetType.BINARY:
+        if resolved_target == TargetType.BINARY:
             self.criterion = nn.BCEWithLogitsLoss()
         else:
             self.criterion = TailRankingDockingLoss(
-                rank_weight=config.rank_weight,
-                tail_quantile=config.tail_quantile,
-                margin=config.margin,
-                huber_delta=config.huber_delta,
+                rank_weight=cfg.rank_weight,
+                tail_quantile=cfg.tail_quantile,
+                margin=cfg.margin,
+                huber_delta=cfg.huber_delta,
             )
 
         self._val_preds: list[torch.Tensor] = []
@@ -84,6 +95,7 @@ class PaiNNLightningModule(L.LightningModule):
             self.config.tau_end - self.config.tau_start
         )
         self.model.pool_tau = float(tau)
+        self.hparams["pool_tau"] = self.model.pool_tau
         self.log("train/tau", self.model.pool_tau, on_step=False, on_epoch=True)
 
     def training_step(
@@ -167,10 +179,22 @@ class PaiNNLightningModule(L.LightningModule):
         )
 
     def configure_optimizers(self) -> OptimizerLRScheduler:
+        decay_params = []
+        no_decay_params = []
+        for name, param in self.named_parameters():
+            if not param.requires_grad:
+                continue
+            if param.ndim < 2 or "bias" in name:
+                no_decay_params.append(param)
+            else:
+                decay_params.append(param)
+
         optimizer = torch.optim.AdamW(
-            self.parameters(),
+            [
+                {"params": decay_params, "weight_decay": self.config.weight_decay},
+                {"params": no_decay_params, "weight_decay": 0.0},
+            ],
             lr=self.config.lr,
-            weight_decay=self.config.weight_decay,
         )
         max_epochs = self.trainer.max_epochs or self.config.max_epochs
         warmup = min(self.config.warmup_epochs, max(1, max_epochs - 1))

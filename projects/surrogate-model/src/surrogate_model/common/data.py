@@ -1,14 +1,36 @@
 # projects/surrogate-model/src/surrogate_model/common/data.py
 
 
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, Sequence
+
 import numpy as np
 import polars as pl
 from numpy.typing import DTypeLike
 from polars.lazyframe.frame import LazyFrame
 
-from surrogate_model.common.model import TargetType
-
 AFFINITY_COLUMN_NAME = "affinity_kcal_mol"
+
+
+class TargetType(StrEnum):
+    BINARY = "binary"
+    REGRESSION = "regression"
+
+
+@dataclass(frozen=True)
+class TrainData:
+    train_features_paths: list[str]
+    train_labels_paths: list[str]
+    validation_features_path: str | None
+    validation_labels_path: str
+    features: list[str]
+    threshold: float
+    random_seed: int
+    target_type: TargetType
+    eval_percents: Sequence[float]
+    scratch_dir: str | None = None
+    hyperparameters: dict[str, Any] = field(default_factory=dict)
 
 
 def load_and_clean_data(

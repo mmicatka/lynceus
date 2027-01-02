@@ -23,9 +23,9 @@ class PaiNNConfig:
     cutoff: float = 5.0
     max_z: int = 100
     lr: float = 3e-4
-    weight_decay: float = 1e-2
+    weight_decay: float = 1e-4
     warmup_epochs: int = 2
-    max_epochs: int = 30
+    max_epochs: int = 40
     batch_size: int = 64
     val_batch_size: int = 64
     grad_accum_steps: int = 1
@@ -37,7 +37,7 @@ class PaiNNConfig:
     margin: float = 0.25
     huber_delta: float = 1.0
     active_top_pct: float = 0.01
-    num_workers: int = 4
+    num_workers: int = 0
     single_conformer: bool = True
     remove_hs: bool = True
 

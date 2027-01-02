@@ -62,12 +62,20 @@ x-defs:
       gpu: 1
 
     scratch_50gb: &scratch_50gb
+      name: scratch-50gb
       mount_path: /scratch
       size_limit: 50Gi
 
     scratch_10gb: &scratch_10gb
+      name: scratch-10gb
       mount_path: /scratch
       size_limit: 10Gi
+
+    dshm_8gb: &dshm_8gb
+      name: dshm
+      mount_path: /dev/shm
+      size_limit: 8Gi
+      in_memory: true
 
   gpu:
     runtime: &gpu_runtime
@@ -108,12 +116,14 @@ templates:
   shard_candidates:
     resources: *med_cpu
     image: *candidates_image
-    scratch: *scratch_50gb
+    scratch:
+      - *scratch_50gb
 
   merge_shards:
     resources: *med_cpu_high_ram
     image: *candidates_image
-    scratch: *scratch_50gb
+    scratch:
+      - *scratch_50gb
 
   subsample_candidates:
     resources: *low_cpu
@@ -134,7 +144,8 @@ templates:
   preprocess_candidate_shard:
     resources: *med_cpu_low_ram
     image: *candidates_image
-    scratch: *scratch_50gb
+    scratch:
+      - *scratch_50gb
 
   plan_featurize_candidates:
     resources: *low_cpu
@@ -151,7 +162,8 @@ templates:
   featurize_candidate_shard:
     image: *candidates_image
     resources: *med_cpu
-    scratch: *scratch_50gb
+    scratch:
+      - *scratch_50gb
 
   ##### Targets #####
   download_pdbs:
@@ -190,27 +202,33 @@ templates:
   surrogate_stage_1_sample:
     resources: *high_cpu_high_ram
     image: *surrogate_cpu_image
-    scratch: *scratch_10gb
+    scratch:
+      - *scratch_10gb
 
   surrogate_stage_1_train:
     resources: *high_cpu_high_ram
     image: *surrogate_cpu_image
-    scratch: *scratch_10gb
+    scratch:
+      - *scratch_10gb
 
   surrogate_stage_2_sample:
     image: *surrogate_gpu_image
     resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
-    scratch: *scratch_10gb
+    scratch:
+      - *scratch_10gb
 
   surrogate_stage_2_train:
     image: *surrogate_gpu_image
     resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
-    scratch: *scratch_10gb
+    scratch:
+      - *dshm_8gb
+      - *scratch_10gb
 
   run_docking:
     image: *docking_image
     resources: *gpu_8c_8g_1gpu
     <<: *gpu_runtime
-    scratch: *scratch_10gb
+    scratch:
+      - *scratch_10gb

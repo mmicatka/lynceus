@@ -48,23 +48,28 @@ class PaiNNMessage(nn.Module):
         s: torch.Tensor,  # (B, N, F)
         v: torch.Tensor,  # (B, N, 3, F)
         rbf: torch.Tensor,  # (B, N, N, num_rbf)
-        unit_vec: torch.Tensor,  # (B, N, N, 3)  (r_j - r_i) / d_ij
-        pair_mask: torch.Tensor,  # (B, N, N) bool, True for valid j != i within cutoff
+        unit_vec: torch.Tensor,  # (B, N, N, 3)
+        pair_mask: torch.Tensor,  # (B, N, N) bool
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        phi = self.scalar_net(s)  # (B, N, 3F)
-        w = self.rbf_proj(rbf)  # (B, N, N, 3F)
-        w = w * pair_mask.unsqueeze(-1).to(w.dtype)
+        phi = self.scalar_net(s)
+        w = self.rbf_proj(rbf) * pair_mask.unsqueeze(-1).to(rbf.dtype)
 
-        # Broadcast source node j across target i: (B, 1, N, 3F) * (B, N, N, 3F)
         xw = phi.unsqueeze(1) * w
         w_ss, w_sv, w_vv = torch.split(xw, self.hidden_dim, dim=-1)
 
-        ds = w_ss.sum(dim=2)  # (B, N, F)
+        deg = pair_mask.sum(dim=2, keepdim=True).to(s.dtype)
+        inv_sqrt_deg = torch.rsqrt(deg.clamp(min=1.0))
+        has_nbrs = (deg > 0).to(s.dtype)
 
-        # Equivariant vector aggregation over neighbors j
-        v_neighbor = v.unsqueeze(1) * w_vv.unsqueeze(3)  # (B, N, N, 3, F)
-        v_radial = w_sv.unsqueeze(3) * unit_vec.unsqueeze(-1)  # (B, N, N, 3, F)
-        dv = (v_neighbor + v_radial).sum(dim=2)  # (B, N, 3, F)
+        ds = w_ss.sum(dim=2) * inv_sqrt_deg * has_nbrs
+
+        v_neighbor = v.unsqueeze(1) * w_vv.unsqueeze(3)
+        v_radial = w_sv.unsqueeze(3) * unit_vec.unsqueeze(-1)
+        dv = (
+            (v_neighbor + v_radial).sum(dim=2)
+            * inv_sqrt_deg.unsqueeze(-1)
+            * has_nbrs.unsqueeze(-1)
+        )
 
         return s + ds, v + dv
 
@@ -75,6 +80,7 @@ class PaiNNUpdate(nn.Module):
         self.hidden_dim = hidden_dim
         self.u_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
         self.v_proj = nn.Linear(hidden_dim, hidden_dim, bias=False)
+        self.ctx_norm = nn.LayerNorm(2 * hidden_dim)
         self.mlp = nn.Sequential(
             nn.Linear(2 * hidden_dim, hidden_dim),
             nn.SiLU(),
@@ -84,17 +90,21 @@ class PaiNNUpdate(nn.Module):
     def forward(
         self, s: torch.Tensor, v: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        # v has shape (B, N, 3, F); linear layers act on last dim F
         u_v = self.u_proj(v)
         v_v = self.v_proj(v)
 
-        v_norm = torch.sqrt((v_v**2).sum(dim=2) + 1e-8)  # (B, N, F)
-        ctx = torch.cat([s, v_norm], dim=-1)  # (B, N, 2F)
+        v_norm = torch.sqrt((v_v * v_v).sum(dim=2) + 1e-8)
+        ctx = self.ctx_norm(torch.cat([s, v_norm], dim=-1))
         a_vv, a_sv, a_ss = torch.split(self.mlp(ctx), self.hidden_dim, dim=-1)
 
-        inner = (u_v * v_v).sum(dim=2)  # (B, N, F)
-        s_out = s + a_ss + a_sv * inner
-        v_out = v + a_vv.unsqueeze(2) * u_v
+        gate_vv = torch.tanh(a_vv)
+        inner = (u_v * v_v).sum(dim=2)
+
+        u_norm = torch.sqrt((u_v * u_v).sum(dim=2) + 1e-8)
+        safe_inner = inner / (u_norm * v_norm + 1e-6).clamp(min=1.0) * v_norm
+
+        s_out = s + a_ss + a_sv * safe_inner
+        v_out = v + gate_vv.unsqueeze(2) * u_v
         return s_out, v_out
 
 
@@ -136,6 +146,7 @@ class PaiNNDockingSurrogate(nn.Module):
             nn.SiLU(),
             nn.Linear(hidden_dim, 1),
         )
+        self.output_bias = nn.Parameter(torch.zeros(1))
 
     def _encode_conformers(
         self,
@@ -168,7 +179,7 @@ class PaiNNDockingSurrogate(nn.Module):
 
         atom_scores = self.readout(s).squeeze(-1)  # (M, N)
         atom_scores = atom_scores * atom_mask.to(atom_scores.dtype)
-        return atom_scores.sum(dim=-1)  # (M,)
+        return atom_scores.sum(dim=-1) + self.output_bias  # (M,)
 
     def forward(
         self,

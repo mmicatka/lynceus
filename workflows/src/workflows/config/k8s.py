@@ -54,7 +54,8 @@ class TolerationConfig(StrictModel):
 
 
 class ScratchConfig(StrictModel):
-    mount_path: MountPath = "/scratch"
+    name: K8sName
+    mount_path: MountPath
     size_limit: MemoryQuantity | None = None
     in_memory: bool = False
 

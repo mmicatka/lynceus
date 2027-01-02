@@ -124,8 +124,23 @@ def _shard_task(
     )
 
 
+def _scratch_mount_path(
+    configs: WorkflowConfigs,
+    template_name: TemplateName,
+    mount_path: str = "/scratch",
+) -> str:
+    spec = configs.templates.template(template_name)
+    for item in spec.scratch:
+        if item.mount_path == mount_path:
+            return item.mount_path
+    raise ValueError(
+        f"template {template_name.value!r} does not configure scratch mount"
+        f" {mount_path!r}"
+    )
+
+
 def build_shard_dag(templates: TemplateFactory, configs: WorkflowConfigs) -> DAG:
-    scratch_dir = configs.templates.template(TemplateName.SHARD_CANDIDATES).scratch_path
+    scratch_dir = _scratch_mount_path(configs, TemplateName.SHARD_CANDIDATES)
 
     with DAG(
         name="shard-candidates-dag",

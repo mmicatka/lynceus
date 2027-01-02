@@ -1,13 +1,17 @@
 # projects/surrogate-model/src/surrogate_model/common/model.py
 
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 import pyarrow as pa
+
+from surrogate_model.common.data import TargetType, TrainData
+from surrogate_model.common.io import publish_staged
 
 
 class ModelType(StrEnum):
@@ -15,27 +19,7 @@ class ModelType(StrEnum):
     PAINN = "painn"
 
 
-class TargetType(StrEnum):
-    BINARY = "binary"
-    REGRESSION = "regression"
-
-
 DEFAULT_MODEL_TYPE = ModelType.LIGHTGBM
-
-
-@dataclass(frozen=True)
-class TrainData:
-    train_features_paths: list[str]
-    train_labels_paths: list[str]
-    validation_features_path: str | None
-    validation_labels_path: str
-    features: list[str]
-    threshold: float
-    random_seed: int
-    target_type: TargetType
-    eval_percents: Sequence[float]
-    scratch_dir: str | None = None
-    hyperparameters: dict[str, Any] = field(default_factory=dict)
 
 
 class SurrogateModel(Protocol):
@@ -48,15 +32,14 @@ class SurrogateModel(Protocol):
         self,
         featurized_chunk: pa.Table,
         eligible: np.ndarray,
-    ) -> np.ndarray:
-        """
-        Returns 1D float32 scores for eligible rows where higher = stronger binder.
-        """
-        ...
+    ) -> np.ndarray: ...
 
-    def to_bundle(self) -> dict[str, Any]:
-        """Returns a pure-CPU serializable dictionary for persistence."""
-        ...
+    def to_bundle(self) -> dict[str, Any]: ...
+
+    def save(self, path: Path) -> None: ...
+
+    @classmethod
+    def load(cls, path: Path) -> "SurrogateModel": ...
 
 
 @dataclass(frozen=True)
@@ -68,6 +51,7 @@ class ModelSpec:
     requires_conformers: bool
     train_fn: Callable[[TrainData], tuple[SurrogateModel, dict[str, Any]]]
     from_bundle_fn: Callable[[TargetType, list[str], dict[str, Any]], SurrogateModel]
+    load_fn: Callable[[Path], SurrogateModel]
     default_config_fn: Callable[[TargetType], dict[str, Any]]
 
 
@@ -102,18 +86,20 @@ def resolve_target_type(
     return target
 
 
-def serialize_surrogate(model: SurrogateModel) -> dict[str, Any]:
-    return {
-        "model_type": str(model.model_type),
-        "target_type": str(model.target_type),
-        "feature_cols": list(model.feature_cols),
-        "payload": model.to_bundle(),
-    }
+def save_surrogate(
+    model: SurrogateModel,
+    model_path: str | Path,
+    scratch_dir: str | None = None,
+) -> None:
+    publish_staged(model_path, model.save, scratch_dir=scratch_dir)
 
 
-def deserialize_surrogate(bundle: dict[str, Any]) -> SurrogateModel:
-    model_type = ModelType(bundle["model_type"])
-    target_type = TargetType(bundle["target_type"])
-    feature_cols = list(bundle.get("feature_cols", []))
+def load_surrogate(
+    model_path: str | Path,
+    model_type: ModelType | None = None,
+) -> SurrogateModel:
+    path = Path(model_path)
+    if model_type is None:
+        model_type = ModelType.PAINN if path.suffix == ".ckpt" else ModelType.LIGHTGBM
     spec = get_model_spec(model_type)
-    return spec.from_bundle_fn(target_type, feature_cols, bundle["payload"])
+    return spec.load_fn(path)

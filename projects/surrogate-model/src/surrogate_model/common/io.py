@@ -1,23 +1,18 @@
 # projects/surrogate-model/src/surrogate_model/common/io.py
 
-
+import errno
 import glob
 import os
+import shutil
+import tempfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Callable
 
-import joblib
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-from lynceus_core.io.staged_io import staged_output
 from lynceus_core.logging import get_lynceus_logger
-
-from surrogate_model.common.model import (
-    SurrogateModel,
-    deserialize_surrogate,
-    serialize_surrogate,
-)
 
 PARQUET_PATTERN = "*.parquet"
 CONFORMERS_COLUMN = "mol_binary"
@@ -28,32 +23,43 @@ STAGED_MODEL_TRANSFERS = 1
 logger = get_lynceus_logger()
 
 
-def save_model(model: SurrogateModel, path: Path) -> None:
-    logger.info("Saving model", path=str(path))
-    with open(path, "wb") as f:
-        joblib.dump(serialize_surrogate(model), f)
-    logger.info("Model saved successfully", path=str(path))
+def _write_direct_stream(src: Path, target: Path) -> None:
+    with src.open("rb") as rfp, target.open("wb") as wfp:
+        shutil.copyfileobj(rfp, wfp, length=1024 * 1024)
+        wfp.flush()
+        try:
+            os.fsync(wfp.fileno())
+        except OSError as exc:
+            if exc.errno not in (errno.EINVAL, errno.EROFS):
+                raise
 
 
-def save_model_staged(
-    model: SurrogateModel,
-    model_path: str | Path,
-    scratch_dir: str | None,
+def publish_staged(
+    target_path: str | Path,
+    write_fn: Callable[[Path], None],
+    scratch_dir: str | None = None,
 ) -> None:
-    target = Path(model_path)
-    with staged_output(
-        target.parent,
-        transfers=STAGED_MODEL_TRANSFERS,
-        scratch_dir=scratch_dir,
-    ) as local_output:
-        save_model(model, local_output / target.name)
+    target = Path(target_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
 
+    stage_root: Path | None = None
+    if scratch_dir is not None:
+        stage_root = Path(scratch_dir)
+        stage_root.mkdir(parents=True, exist_ok=True)
 
-def load_surrogate(model_path: str | Path | None) -> SurrogateModel | None:
-    if model_path is None:
-        return None
-    bundle = joblib.load(model_path)
-    return deserialize_surrogate(bundle)
+    with tempfile.NamedTemporaryFile(dir=stage_root, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+
+    try:
+        write_fn(tmp_path)
+        try:
+            os.replace(tmp_path, target)
+        except OSError as exc:
+            if exc.errno not in (errno.EXDEV, errno.EIO, errno.EPERM):
+                raise
+            _write_direct_stream(tmp_path, target)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def resolve_parquet_files(pattern: str) -> list[str]:

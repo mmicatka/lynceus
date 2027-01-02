@@ -11,17 +11,17 @@ import click
 from lynceus_core.io.staged_io import staged_io
 from lynceus_core.logging import get_lynceus_logger, wide_log
 
-from surrogate_model.common.cli import features_option
+import surrogate_model.models  # noqa: F401
+from surrogate_model.common.cli import features_option, model_type_option
 from surrogate_model.common.io import (
     DEFAULT_BATCH_SIZE,
     count_rows,
-    load_surrogate,
     resolve_parquet_files,
     verify_written,
     write_selection,
 )
 from surrogate_model.common.manifest import input_manifest, is_up_to_date
-from surrogate_model.common.model import SurrogateModel
+from surrogate_model.common.model import ModelType, SurrogateModel, load_surrogate
 from surrogate_model.common.selection import (
     Selection,
     SelectionParams,
@@ -35,7 +35,6 @@ DEFAULT_RANDOM_SEED = 1000
 STAGED_IO_TRANSFERS = 4
 
 RUN_TIME_KEY = "run_time"
-
 
 logger = get_lynceus_logger()
 
@@ -127,7 +126,7 @@ def _stage_and_write(
             batch_size=params.batch_size,
         )
         verify_written(str(local_file), len(selection.positions))
-    return selection
+        return selection
 
 
 def _warn_shortfalls(
@@ -147,6 +146,14 @@ def _warn_shortfalls(
             requested=params.num_random,
             available=selection.remaining_total,
         )
+
+
+def _infer_model_type(model_path: Path, explicit: ModelType | None) -> ModelType:
+    if explicit is not None:
+        return explicit
+    if model_path.suffix == ".ckpt":
+        return ModelType.PAINN
+    return ModelType.LIGHTGBM
 
 
 @click.command("sample")
@@ -212,8 +219,10 @@ def _warn_shortfalls(
     "model_path",
     default=None,
     type=click.Path(exists=True, dir_okay=False),
-    help="Saved LightGBM model (.joblib). Required with --num-top.",
+    help="Saved surrogate model (LightGBM artifact or PaiNN .ckpt)."
+    " Required with --num-top.",
 )
+@model_type_option
 @features_option
 @click.option(
     "--exclude-input",
@@ -264,6 +273,7 @@ def sample_candidates(
     uncertain_min_quantile: float,
     uncertain_max_quantile: float,
     model_path: str | None,
+    model_type: ModelType | None,
     features: tuple[str, ...],
     exclude_inputs: tuple[str, ...],
     id_column: str,
@@ -284,7 +294,11 @@ def sample_candidates(
     identifier = Path(output_path).stem
     feature_cols = list(features)
 
-    model = load_surrogate(model_path)
+    model: SurrogateModel | None = None
+    if model_path is not None:
+        resolved_model_type = _infer_model_type(Path(model_path), model_type)
+        model = load_surrogate(model_path, resolved_model_type)
+
     params = SelectionParams(
         num_top=num_top,
         num_uncertain=num_uncertain,

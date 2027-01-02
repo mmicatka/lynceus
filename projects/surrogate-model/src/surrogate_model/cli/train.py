@@ -19,7 +19,6 @@ from surrogate_model.common.cli import (
     model_type_option,
     target_type_option,
 )
-from surrogate_model.common.io import save_model_staged
 from surrogate_model.common.manifest import input_manifest, is_up_to_date
 from surrogate_model.common.metrics import DEFAULT_EVAL_PERCENTS
 from surrogate_model.common.model import (
@@ -29,6 +28,7 @@ from surrogate_model.common.model import (
     TrainData,
     get_model_spec,
     resolve_target_type,
+    save_surrogate,
 )
 from surrogate_model.common.threshold import get_validation_threshold
 
@@ -261,7 +261,7 @@ def train_model(
         )
     )
 
-    save_model_staged(model, model_path, scratch_dir)
+    save_surrogate(model, model_path, scratch_dir=scratch_dir)
 
     elapsed_time = time.perf_counter() - start_time
     manifest.data[RUN_TIME_KEY] = str(datetime.timedelta(seconds=elapsed_time))
