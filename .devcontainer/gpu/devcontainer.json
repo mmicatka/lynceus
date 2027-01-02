@@ -17,6 +17,7 @@
         "bierner.markdown-mermaid",
         "charliermarsh.ruff",
         "davidanson.vscode-markdownlint",
+        "docker.docker",
         "esbenp.prettier-vscode",
         "mechatroner.rainbow-csv",
         "ms-azuretools.vscode-docker",
