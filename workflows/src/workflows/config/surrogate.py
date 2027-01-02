@@ -1,6 +1,5 @@
 # workflows/src/workflows/config/surrogate.py
 
-
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -147,7 +146,6 @@ class SurrogateStageRef(StrictModel):
 
 
 class SurrogateFilterRefs(StrictModel):
-    validation: ConfigSlug
     stages: tuple[SurrogateStageRef, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -172,21 +170,22 @@ class SurrogateFilterRefs(StrictModel):
 
 class SurrogateStageConfig(StrictModel):
     stage: ConfigSlug
+    slug: ConfigSlug
+    validation: ValidationConfig
     config: StageConfig
     survivor_fraction: UnitFraction | None = None
 
     @property
     def total_samples(self) -> int:
-        return self.config.total_samples
+        return self.validation.size + self.config.total_samples
 
 
 class SurrogateConfig(StrictModel):
-    validation: ValidationConfig
     stages: tuple[SurrogateStageConfig, ...] = Field(min_length=1)
 
     @property
     def total_samples(self) -> int:
-        return self.validation.size + sum(stage.total_samples for stage in self.stages)
+        return sum(stage.total_samples for stage in self.stages)
 
     def stage(self, name: str) -> SurrogateStageConfig:
         for entry in self.stages:
@@ -214,7 +213,6 @@ def load_surrogate_config(
     surrogate_dir: Path, refs: SurrogateFilterRefs
 ) -> SurrogateConfig:
     common = _read_optional_common(surrogate_dir)
-    validation = _read_required_instance(surrogate_dir / "validation", refs.validation)
 
     stages_payload: list[dict[str, object]] = []
     for ref in refs.stages:
@@ -225,19 +223,21 @@ def load_surrogate_config(
             _read_optional_common(stage_dir),
             _read_required_instance(stage_dir, ref.slug),
         )
+        validation_raw = stage_merged.pop("validation", None)
+        if validation_raw is None:
+            raise ConfigError(
+                f"surrogate stage {ref.stage!r} ({ref.slug}) missing required"
+                "'validation' block"
+            )
         stages_payload.append(
             {
                 "stage": ref.stage,
+                "slug": ref.slug,
+                "validation": validation_raw,
                 "config": stage_merged,
                 "survivor_fraction": ref.survivor_fraction,
             }
         )
 
-    payload = deep_merge(
-        common,
-        {
-            "validation": validation,
-            "stages": stages_payload,
-        },
-    )
+    payload = deep_merge(common, {"stages": stages_payload})
     return SurrogateConfig.model_validate(payload)

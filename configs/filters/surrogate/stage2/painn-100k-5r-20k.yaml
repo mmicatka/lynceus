@@ -6,6 +6,9 @@ x-meta:
   slug: painn-100k-5r-20k
   description: 5 rounds of 20000 samples with PaiNN 3D model
 
+validation:
+  size: 20000
+  seed: 1000
 active_percentile: 0.1
 random_seed: 1000
 samples_per_round: 20000

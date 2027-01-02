@@ -1,5 +1,4 @@
-# workflows/src/workflows/registry/surrogate/sample_site.py
-
+# workflows/src/workflows/registry/surrogate/stage.py
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -13,8 +12,8 @@ from workflows.config.screen import (
     PaiNNStageConfig,
     RoundConfig,
     StageConfig,
-    SurrogateConfig,
     SurrogateModelType,
+    ValidationConfig,
 )
 from workflows.config.templates import TemplateName
 from workflows.registry.common.manifest_gate import (
@@ -63,6 +62,7 @@ from workflows.templates.surrogate.sample import plan_surrogate_sample_template
 class StagePlan:
     stage_name: str
     stage_config: StageConfig
+    validation_config: ValidationConfig
     layout: StageLayout
     featurized_shards: str | None = None
     survivor_spec: SampleSpec | None = None
@@ -96,8 +96,7 @@ def model_filename_for(stage: StageConfig) -> str:
     return LIGHTGBM_MODEL_FILENAME
 
 
-def _validation_spec(surrogate: SurrogateConfig) -> SampleSpec:
-    validation = surrogate.validation
+def _validation_spec(validation: ValidationConfig) -> SampleSpec:
     return SampleSpec(
         stage=VALIDATION_LABEL,
         label=VALIDATION_LABEL,
@@ -124,7 +123,7 @@ def _round_spec(
     extra_exclusions: Sequence[str] = (),
 ) -> SampleSpec:
     exclusions = [
-        layout.site.features_path(VALIDATION_LABEL),
+        layout.features_path(VALIDATION_LABEL),
         *extra_exclusions,
         *layout.features_path_list(_prior_round_labels(index)),
     ]
@@ -170,7 +169,7 @@ def _survivor_gate_spec(
     survivors_total = int(sample.num_samples * survivor_fraction)
     final_stage_label = _round_label(len(stage_config.rounds) - 1)
     exclusions = [
-        stage1_layout.site.features_path(VALIDATION_LABEL),
+        stage1_layout.features_path(VALIDATION_LABEL),
         *stage1_layout.features_path_list(round_labels(stage_config)),
     ]
     return SampleSpec(
@@ -300,9 +299,14 @@ def build_stage_plan(
     featurized_shards: str | None = None,
     emit_survivors: bool = False,
 ) -> StagePlan:
-    site_layout = SiteLayout(paths=configs.paths)
-    layout = site_layout.stage(stage_name, model_filename_for(stage_config))
     stage_entry = configs.screen.filter.surrogate.stage(stage_name)
+    site_layout = SiteLayout(paths=configs.paths)
+    layout = site_layout.stage(
+        stage_name,
+        stage_entry.slug,
+        stage_entry.validation.dirname,
+        model_filename_for(stage_config),
+    )
     survivor_spec = (
         _survivor_gate_spec(
             configs,
@@ -317,6 +321,7 @@ def build_stage_plan(
     return StagePlan(
         stage_name=stage_name,
         stage_config=stage_config,
+        validation_config=stage_entry.validation,
         layout=layout,
         featurized_shards=featurized_shards,
         survivor_spec=survivor_spec,
@@ -328,22 +333,19 @@ def build_surrogate_stage_site_dag(
     configs: WorkflowConfigs,
     plan: StagePlan,
 ) -> DAG:
-    surrogate = configs.screen.filter.surrogate
-    site_layout = plan.layout.site
-
     dock = templates.build(TemplateName.RUN_DOCKING, run_docking_template)
     base_sample_templates = _build_base_sample_templates(templates)
     sample_templates, train_factory = _templates_for_stage(
         templates, base_sample_templates, plan.stage_config
     )
 
-    validation_spec = _validation_spec(surrogate)
+    validation_spec = _validation_spec(plan.validation_config)
     validation_dag = build_validation_dag(
         sample_templates,
         configs,
-        site_layout,
+        plan.layout,
         validation_spec,
-        build_sample_dag(sample_templates, configs, site_layout, validation_spec),
+        build_sample_dag(sample_templates, configs, plan.layout, validation_spec),
         dock,
     )
 
@@ -371,13 +373,16 @@ def build_surrogate_stage_site_dag(
         for index, spec in enumerate(specs)
     }
 
+    stage_entry = configs.screen.filter.surrogate.stage(plan.stage_name)
     survivor_dag = (
         build_sample_dag(
             sample_templates,
             configs,
             plan.layout,
             plan.survivor_spec,
-            shard_output_prefix=plan.layout.survivors_prefix,
+            shard_output_prefix=plan.layout.survivors_prefix(
+                stage_entry.survivor_fraction
+            ),
             merge_shards=False,
         )
         if plan.survivor_spec is not None

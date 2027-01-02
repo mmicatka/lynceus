@@ -14,7 +14,6 @@ targets: pgk2-single
 filters:
   physiochemical: default
   surrogate:
-    validation: n100k-seed1000
     stages:
       - stage: stage1
         slug: lgbm-100k-5r-4k

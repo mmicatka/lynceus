@@ -88,22 +88,22 @@ class SiteLayout(SplitLayout):
     def site_prefix(self) -> str:
         return str(self.paths.surrogate_screen(ref("ensemble"), ref("site_id")))
 
-    @property
-    def validation_site_prefix(self) -> str:
-        return str(self.paths.validation_slice(ref("ensemble"), ref("site_id")))
-
     def label_prefix(self, label: str) -> str:
-        if label != VALIDATION_LABEL:
-            raise ValueError(
-                f"SiteLayout only serves {VALIDATION_LABEL!r}, got {label!r}"
-            )
-        return self.validation_site_prefix
+        raise ValueError(f"SiteLayout does not serve label {label!r}; use StageLayout")
 
-    def stage(self, name: str, model_filename: str) -> "StageLayout":
+    def stage(
+        self,
+        name: str,
+        slug: str,
+        validation_dirname: str,
+        model_filename: str,
+    ) -> "StageLayout":
         return StageLayout(
             paths=self.paths,
             site=self,
             stage=name,
+            slug=slug,
+            validation_dirname=validation_dirname,
             model_filename=model_filename,
         )
 
@@ -112,17 +112,42 @@ class SiteLayout(SplitLayout):
 class StageLayout(SplitLayout):
     site: SiteLayout
     stage: str
+    slug: str
+    validation_dirname: str
     model_filename: str
 
     @property
     def stage_prefix(self) -> str:
-        return f"{self.site.site_prefix}/{self.stage}"
+        return str(
+            self.paths.surrogate_stage(
+                ref("ensemble"),
+                ref("site_id"),
+                self.stage,
+                self.slug,
+            )
+        )
 
     @property
-    def survivors_prefix(self) -> str:
-        return f"{self.stage_prefix}/{SURVIVORS_DIRNAME}"
+    def validation_prefix(self) -> str:
+        return str(
+            self.paths.validation_slice(
+                ref("ensemble"),
+                ref("site_id"),
+                self.stage,
+                self.slug,
+                self.validation_dirname,
+            )
+        )
+
+    def survivors_prefix(self, survivor_fraction: float | None = None) -> str:
+        base = f"{self.stage_prefix}/{SURVIVORS_DIRNAME}"
+        if survivor_fraction is None:
+            return base
+        return f"{base}/frac_{survivor_fraction}"
 
     def label_prefix(self, label: str) -> str:
+        if label == VALIDATION_LABEL:
+            return self.validation_prefix
         return f"{self.stage_prefix}/{ROUNDS_DIRNAME}/{label}"
 
     def model_file(self, label: str) -> str:

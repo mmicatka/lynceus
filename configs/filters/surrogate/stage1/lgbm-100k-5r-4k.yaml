@@ -6,6 +6,9 @@ x-meta:
   slug: lgbm-100k-5r-4k
   description: 5 rounds of 4000 samples with LightGBM over all candidate features
 
+validation:
+  size: 100000
+  seed: 1000
 active_percentile: 1.0
 feature_types:
   - atom_pair
