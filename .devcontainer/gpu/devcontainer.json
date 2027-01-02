@@ -24,7 +24,8 @@
         "ms-toolsai.datawrangler",
         "ms-toolsai.jupyter",
         "redhat.vscode-yaml",
-        "tamasfe.even-better-toml"
+        "tamasfe.even-better-toml",
+        "nefrob.vscode-just-syntax"
       ],
       "settings": {
         "terminal.integrated.stickyScroll.enabled": false,

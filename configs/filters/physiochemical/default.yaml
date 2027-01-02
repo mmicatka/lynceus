@@ -1,0 +1,32 @@
+---
+# configs/filters/physiochemical/default.yaml
+x-meta:
+  schema_version: 1
+  component: filter.physiochemical
+  slug: default
+  description: Baseline MW/HBD/PAINS hard gating with soft logP and disabled CNS-MPO
+
+rules:
+  mw:
+    enabled: true
+    mode: hard
+    min: 150.0
+    max: 500.0
+  logp:
+    enabled: true
+    mode: soft
+    min: -1.0
+    max: 5.0
+    weight: 1.0
+  hbd:
+    enabled: true
+    mode: hard
+    max: 5
+  pains:
+    enabled: true
+    mode: hard
+  cns_mpo:
+    enabled: false
+    mode: soft
+    min_score: 4.0
+    weight: 1.0

@@ -1753,6 +1753,22 @@ wheels = [
 ]
 
 [[package]]
+name = "just-lsp"
+version = "0.13.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/46/996bd3563e66c4923bb0bf81560445fbec705bd4d8c9a108ccd86122646a/just_lsp-0.13.1.tar.gz", hash = "sha256:9db32a045cc28d53a07605fba4b56bf08ee6bd2a5a4311fceb3e7c98d5ae3a98", size = 243336, upload-time = "2026-12-11T23:37:54.119Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/3f/57/c67cb785801b8f2c0a309b2491f4532a3451fc8c61f88b25caa05e4d2a5a/just_lsp-0.13.1-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:fe46558579b6881ed601cec8aaa3ae4bca543c96ce96ac417f37fc41d923c145", size = 2838433, upload-time = "2026-12-11T23:37:40.115Z" },
+    { url = "https://files.pythonhosted.org/packages/35/34/89f8863553345fd89fce35cfdcb4c24e903ce7bf7bad1a235fa252e6c975/just_lsp-0.13.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:73b128c392ec0056534785052fd21d7a4a229428281171605d5c498701a1f603", size = 2661475, upload-time = "2026-12-11T23:37:41.755Z" },
+    { url = "https://files.pythonhosted.org/packages/43/06/9b9fdd48c91adf53ac0f1c66b0b356cfbfe026cc2ff836fdef188da04bb5/just_lsp-0.13.1-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:772f944cfeb02a628b02fd09292764d90f50b91ce3d71c2a9df15255b9852b11", size = 2754620, upload-time = "2026-12-11T23:37:43.704Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/f9/44b48988a799c48dac3b7ecf076f0df6a5a2187b7d76d0f8039268d79527/just_lsp-0.13.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:f72a024e393d11ad24a2724964b6c02108336d0c33f9184fd24ba450d9e935a8", size = 2960685, upload-time = "2026-12-11T23:37:45.967Z" },
+    { url = "https://files.pythonhosted.org/packages/fd/b2/b6180d8d806a11181ab216c753b398d13bed58c3cc3464e0736d6776c7d7/just_lsp-0.13.1-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:d5da3d539a6ef9f2ae8ba79c1679b13975fc862f69bdc916b9c2308aed40f9a4", size = 2771877, upload-time = "2026-12-11T23:37:47.418Z" },
+    { url = "https://files.pythonhosted.org/packages/26/62/bab346272b755fe5c4daa02c431c6253ac7339c1bc2f93b493939eb8a5d7/just_lsp-0.13.1-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:034a860f857eb6f4a1ef3e6d24f3da5b4f9617d190272c0c0a35aeb1883dfdf4", size = 3038381, upload-time = "2026-12-11T23:37:49.498Z" },
+    { url = "https://files.pythonhosted.org/packages/41/a5/17b6aa5d1d0fd86cd9a6a82d83f1100dd3b1fd8992569ead05b82fb1d867/just_lsp-0.13.1-py3-none-win_amd64.whl", hash = "sha256:61f1351bf3d572c0bebe4c82d2cf520010a4c8aa7640e1abd5795991ac90a416", size = 3043230, upload-time = "2026-12-11T23:37:50.985Z" },
+    { url = "https://files.pythonhosted.org/packages/97/69/9e2ea63d30f328692ea33ebd7715aa3d077fea48794bc34c23a9e0c467ac/just_lsp-0.13.1-py3-none-win_arm64.whl", hash = "sha256:cfb0826ca5197fb7cad7375a250f5b4b9cc6b28cb8f61ca0427aba018f3e198d", size = 2783551, upload-time = "2026-12-11T23:37:52.768Z" },
+]
+
+[[package]]
 name = "kiwisolver"
 version = "1.5.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2029,6 +2045,7 @@ gpu = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "just-lsp" },
     { name = "lynceus-notebooks" },
     { name = "mypy" },
     { name = "pandas" },
@@ -2059,6 +2076,7 @@ provides-extras = ["cpu", "gpu"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "just-lsp", specifier = ">=0.13.1" },
     { name = "lynceus-notebooks", editable = "projects/lynceus-notebooks" },
     { name = "mypy", specifier = ">=2.2.0" },
     { name = "pandas", specifier = ">=3.0.3" },

@@ -1,0 +1,27 @@
+---
+# configs/filters/surrogate/stage1/lgbm-100k-5r-4k.yaml
+x-meta:
+  schema_version: 1
+  component: filter.surrogate.stage1
+  slug: lgbm-100k-5r-4k
+  description: 5 rounds of 4000 samples with LightGBM over all candidate features
+
+active_percentile: 1.0
+feature_types:
+  - atom_pair
+  - autocorr
+  - descriptors
+  - ecfp
+  - functional_groups
+  - morse
+  - rdf
+  - topological_torsion
+  - usrcat
+  - whim
+random_seed: 1000
+samples_per_round: 4000
+num_rounds: 5
+hyperparameters:
+  num_leaves: 200
+  n_estimators: 750
+  learning_rate: 0.1

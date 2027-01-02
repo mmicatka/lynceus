@@ -1,0 +1,11 @@
+---
+# configs/filters/surrogate/stage1/common.yaml
+x-meta:
+  schema_version: 1
+  component: filter.surrogate.stage1
+  description: Shared LightGBM binary active-learning defaults
+
+model_type: lightgbm
+target_type: binary
+top_fraction: 0.5
+uncertain_fraction: 0.45

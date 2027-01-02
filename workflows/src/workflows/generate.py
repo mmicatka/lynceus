@@ -1,5 +1,6 @@
 # workflows/src/workflows/generate_workflow.py
 
+
 from pathlib import Path
 
 import click
@@ -13,18 +14,26 @@ from workflows.registry import WORKFLOW_REGISTRY
 CONFIG_ERRORS = (ConfigError, ValidationError, yaml.YAMLError)
 
 
+def _infer_configs_dir(screen_path: Path) -> Path:
+    resolved = screen_path.resolve()
+    if resolved.parent.name == "screens":
+        return resolved.parent.parent
+    return Path("configs")
+
+
 def _load_configs(
-    candidates_path: Path,
-    templates_path: Path,
     screen_path: Path,
+    templates_path: Path,
+    configs_dir: Path | None = None,
     priority: int | None = None,
     pod_priority_class_name: str | None = None,
 ) -> WorkflowConfigs:
+    root = configs_dir or _infer_configs_dir(screen_path)
     try:
         return WorkflowConfigs.load(
-            candidates_path=candidates_path,
-            templates_path=templates_path,
+            configs_dir=root,
             screen_path=screen_path,
+            templates_path=templates_path,
             priority=priority,
             pod_priority_class_name=pod_priority_class_name,
         )
@@ -75,12 +84,18 @@ def _write_workflows(
     help="Directory to save the generated YAML files. Created if missing.",
 )
 @click.option(
-    "-c",
-    "--candidates-config",
-    "candidates_path",
+    "-s",
+    "--screen-config",
+    "screen_path",
     required=True,
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Candidates YAML defining candidate storage and samples.",
+    help="Screen manifest YAML defining candidates, targets, and filter slugs.",
+)
+@click.option(
+    "--configs-dir",
+    default=None,
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Root configs directory (inferred from screen path if under screens/).",
 )
 @click.option(
     "-t",
@@ -89,14 +104,6 @@ def _write_workflows(
     required=True,
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="Templates YAML defining how and where each template runs.",
-)
-@click.option(
-    "-s",
-    "--screen-config",
-    "screen_path",
-    required=True,
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Screen YAML defining what to compute.",
 )
 @click.option(
     "--priority",
@@ -114,20 +121,20 @@ def _write_workflows(
 def generate(
     workflows: tuple[str, ...],
     out_dir: Path,
-    candidates_path: Path,
-    templates_path: Path,
     screen_path: Path,
+    configs_dir: Path | None,
+    templates_path: Path,
     priority: int | None,
     pod_priority_class_name: str | None,
 ) -> None:
     configs = _load_configs(
-        candidates_path,
-        templates_path,
-        screen_path,
+        screen_path=screen_path,
+        templates_path=templates_path,
+        configs_dir=configs_dir,
         priority=priority,
         pod_priority_class_name=pod_priority_class_name,
     )
     rendered = _render_workflows(workflows, configs)
-    config_suffix = f"{candidates_path.stem}_{templates_path.stem}_{screen_path.stem}"
+    config_suffix = f"{screen_path.stem}_{templates_path.stem}"
     for path in _write_workflows(rendered, out_dir, config_suffix):
         click.secho(f"Generated: {path}", fg="green")

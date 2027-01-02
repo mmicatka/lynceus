@@ -1,0 +1,22 @@
+---
+# configs/screens/pgk2-single-10m-lgbm-5r4k-painn-5r20k.yaml
+x-meta:
+  schema_version: 1
+  description: PGK2 virtual screen with physiochemical gating and two-stage active learning surrogate funnel
+  owner: workflows
+
+name: pgk2-single-10m-lgbm-5r4k-painn-5r20k
+
+candidates: 10m
+targets: pgk2-single
+
+filters:
+  physiochemical: default
+  surrogate:
+    validation: n100k-seed1000
+    stages:
+      - stage: stage1
+        slug: lgbm-100k-5r-4k
+        survivor_fraction: 0.25
+      - stage: stage2
+        slug: painn-100k-5r-20k

@@ -1,0 +1,10 @@
+---
+# configs/filters/surrogate/validation/n100k-seed1000.yaml
+x-meta:
+  schema_version: 1
+  component: filter.surrogate.validation
+  slug: n100k-seed1000
+  description: 100k validation slice
+
+size: 100000
+seed: 1000

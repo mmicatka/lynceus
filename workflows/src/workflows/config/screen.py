@@ -2,30 +2,47 @@
 
 
 import math
-from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
     Field,
     NonNegativeFloat,
-    NonNegativeInt,
     PositiveFloat,
-    PositiveInt,
     StringConstraints,
     model_validator,
 )
 
-from workflows.config.candidates import (
-    CandidatesConfig,
-    FeatureTypes,
-)
+from workflows.config.candidates import CandidatesConfig
 from workflows.config.common import (
     ConfigError,
     ConfigSlug,
     StrictModel,
     load_config,
+    load_with_defaults,
+)
+from workflows.config.filters import (
+    FilterConfig,
+    FiltersRef,
+    PhysiochemicalFilterConfig,
+    load_physiochemical_config,
+)
+from workflows.config.surrogate import (
+    LightGBMHyperparameters,
+    LightGBMStageConfig,
+    PaiNNHyperparameters,
+    PaiNNStageConfig,
+    RoundConfig,
+    StageConfig,
+    SurrogateConfig,
+    SurrogateFilterRefs,
+    SurrogateModelType,
+    SurrogateStageConfig,
+    SurrogateStageRef,
+    SurrogateTargetType,
+    ValidationConfig,
+    load_surrogate_config,
 )
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -35,30 +52,13 @@ PdbId = Annotated[
     StringConstraints(strip_whitespace=True, pattern=r"^[0-9][A-Za-z0-9]{3}$"),
 ]
 
-Percent = Annotated[float, Field(gt=0, le=100)]
-TopFraction = Annotated[float, Field(ge=0, lt=1)]
-UncertainFraction = Annotated[float, Field(ge=0, lt=1)]
 UnitFraction = Annotated[float, Field(gt=0, le=1)]
 
-DEFAULT_TOP_FRACTION = 0.5
-DEFAULT_UNCERTAIN_FRACTION = 0.45
-DEFAULT_SURVIVOR_FRACTION = 0.20
 WEIGHT_SUM_TOLERANCE = 1e-6
-
 DEFAULT_JACCARD_THRESHOLD = 0.5
 DEFAULT_CONSENSUS_FRACTION = 0.5
 DEFAULT_CONTAINMENT_THRESHOLD = 0.9
 DEFAULT_MIN_REFERENCE_COVERAGE = 0.9
-
-
-class SurrogateModelType(StrEnum):
-    LIGHTGBM = "lightgbm"
-    PAINN = "painn"
-
-
-class SurrogateTargetType(StrEnum):
-    BINARY = "binary"
-    REGRESSION = "regression"
 
 
 def _require_unique(values: tuple[str, ...], label: str) -> tuple[str, ...]:
@@ -68,118 +68,15 @@ def _require_unique(values: tuple[str, ...], label: str) -> tuple[str, ...]:
     return values
 
 
-class ValidationConfig(StrictModel):
-    size: PositiveInt
-    seed: int
-
-    @property
-    def dirname(self) -> str:
-        return f"n{self.size}_seed{self.seed}"
+class ScreenFiltersRef(FiltersRef):
+    physiochemical: ConfigSlug
 
 
-class RoundConfig(StrictModel):
-    top: NonNegativeInt
-    uncertain: NonNegativeInt
-    random: NonNegativeInt
-
-    @property
-    def total(self) -> int:
-        return self.top + self.uncertain + self.random
-
-    @classmethod
-    def random_only(cls, size: PositiveInt) -> Self:
-        return cls(top=0, uncertain=0, random=size)
-
-    @classmethod
-    def split(
-        cls,
-        size: PositiveInt,
-        top_fraction: TopFraction,
-        uncertain_fraction: UncertainFraction,
-    ) -> Self:
-        top = int(size * top_fraction)
-        uncertain = int(size * uncertain_fraction)
-        return cls(top=top, uncertain=uncertain, random=size - top - uncertain)
-
-
-class LightGBMHyperparameters(StrictModel):
-    num_leaves: PositiveInt = 200
-    n_estimators: PositiveInt = 750
-    learning_rate: PositiveFloat = 0.1
-
-
-class PaiNNHyperparameters(StrictModel):
-    hidden_dim: PositiveInt = 128
-    num_layers: PositiveInt = 4
-    num_rbf: PositiveInt = 20
-    cutoff: PositiveFloat = 5.0
-    lr: PositiveFloat = 1e-3
-    max_epochs: PositiveInt = 40
-    batch_size: PositiveInt = 128
-    single_conformer: bool = True
-
-
-SurrogateHyperparameters = LightGBMHyperparameters | PaiNNHyperparameters
-
-
-class BaseStageConfig(StrictModel):
-    target_type: SurrogateTargetType
-    samples_per_round: PositiveInt
-    num_rounds: PositiveInt
-    top_fraction: TopFraction = DEFAULT_TOP_FRACTION
-    uncertain_fraction: UncertainFraction = DEFAULT_UNCERTAIN_FRACTION
-    random_seed: int
-    active_percentile: Percent
-
-    @property
-    def rounds(self) -> tuple[RoundConfig, ...]:
-        first = RoundConfig.random_only(self.samples_per_round)
-        rest = RoundConfig.split(
-            self.samples_per_round, self.top_fraction, self.uncertain_fraction
-        )
-        return (first, *(rest for _ in range(self.num_rounds - 1)))
-
-    @property
-    def total_samples(self) -> int:
-        return sum(round_.total for round_ in self.rounds)
-
-
-class LightGBMStageConfig(BaseStageConfig):
-    model_type: Literal[SurrogateModelType.LIGHTGBM] = SurrogateModelType.LIGHTGBM
-    target_type: SurrogateTargetType = SurrogateTargetType.BINARY
-    feature_types: FeatureTypes = Field(min_length=1)
-    hyperparameters: LightGBMHyperparameters = Field(
-        default_factory=LightGBMHyperparameters
-    )
-
-
-class PaiNNStageConfig(BaseStageConfig):
-    model_type: Literal[SurrogateModelType.PAINN] = SurrogateModelType.PAINN
-    target_type: SurrogateTargetType = SurrogateTargetType.REGRESSION
-    hyperparameters: PaiNNHyperparameters = Field(default_factory=PaiNNHyperparameters)
-
-
-StageConfig = Annotated[
-    LightGBMStageConfig | PaiNNStageConfig,
-    Field(discriminator="model_type"),
-]
-
-
-class SurrogateConfig(StrictModel):
-    validation: ValidationConfig
-    stage1: StageConfig
-    survivor_fraction: UnitFraction = DEFAULT_SURVIVOR_FRACTION
-    stage2: StageConfig
-
-    @property
-    def total_samples(self) -> int:
-        return (
-            self.validation.size + self.stage1.total_samples + self.stage2.total_samples
-        )
-
-
-class FilterConfig(StrictModel):
-    surrogate: SurrogateConfig
+class ScreenManifest(StrictModel):
+    name: Label
+    candidates: ConfigSlug
+    targets: ConfigSlug
+    filters: ScreenFiltersRef
 
 
 class MemberConfig(StrictModel):
@@ -254,15 +151,14 @@ class ScreenConfig(StrictModel):
             )
 
         surrogate = self.filter.surrogate
-        for stage_name, stage in (
-            ("stage1", surrogate.stage1),
-            ("stage2", surrogate.stage2),
-        ):
-            if isinstance(stage, LightGBMStageConfig):
-                unknown = set(stage.feature_types) - set(sample.feature_types)
+        for stage_entry in surrogate.stages:
+            if isinstance(stage_entry.config, LightGBMStageConfig):
+                unknown = set(stage_entry.config.feature_types) - set(
+                    sample.feature_types
+                )
                 if unknown:
                     raise ConfigError(
-                        f"surrogate.{stage_name}.feature_types not in sample"
+                        f"surrogate.{stage_entry.stage}.feature_types not in sample"
                         f" {self.candidates!r} feature_types: "
                         f"{sorted(feature.value for feature in unknown)}"
                     )
@@ -270,20 +166,80 @@ class ScreenConfig(StrictModel):
         if surrogate.total_samples > sample.num_samples:
             raise ConfigError(
                 f"surrogate requests {surrogate.total_samples} candidates "
-                f"(validation + stage1 + stage2) but sample {self.candidates!r} "
+                f"(validation + stages) but sample {self.candidates!r} "
                 f"has {sample.num_samples}"
             )
 
-        expected_survivors = int(sample.num_samples * surrogate.survivor_fraction)
-        if surrogate.stage2.total_samples > expected_survivors:
-            raise ConfigError(
-                f"surrogate.stage2 requests {surrogate.stage2.total_samples} candidates"
-                f" but survivor_fraction={surrogate.survivor_fraction} yields only "
-                f"{expected_survivors} survivors"
-            )
+        expected_survivors = sample.num_samples
+        for stage_entry in surrogate.stages[:-1]:
+            assert stage_entry.survivor_fraction is not None
+            expected_survivors = int(expected_survivors * stage_entry.survivor_fraction)
+            if stage_entry.config.total_samples > expected_survivors:
+                raise ConfigError(
+                    f"surrogate.{stage_entry.stage} requests "
+                    f"{stage_entry.config.total_samples} candidates but cumulative "
+                    f"survivor_fraction={stage_entry.survivor_fraction} yields only "
+                    f"{expected_survivors} survivors"
+                )
 
 
-def load_screen_config(path: Path, candidates_config: CandidatesConfig) -> ScreenConfig:
-    screen = load_config(path, ScreenConfig)
+def load_target_config(targets_dir: Path, slug: str) -> TargetConfig:
+    return load_with_defaults(targets_dir, slug, TargetConfig)
+
+
+def load_screen_config(
+    screen_path: Path,
+    configs_dir: Path,
+    candidates_config: CandidatesConfig,
+) -> ScreenConfig:
+    manifest = load_config(screen_path, ScreenManifest)
+    targets = load_target_config(configs_dir / "targets", manifest.targets)
+    physiochemical = load_physiochemical_config(
+        configs_dir / "filters" / "physiochemical",
+        manifest.filters.physiochemical,
+    )
+    surrogate = load_surrogate_config(
+        configs_dir / "filters" / "surrogate",
+        manifest.filters.surrogate,
+    )
+    screen = ScreenConfig(
+        name=manifest.name,
+        candidates=manifest.candidates,
+        targets=targets,
+        filter=FilterConfig(
+            physiochemical=physiochemical,
+            surrogate=surrogate,
+        ),
+    )
     screen.validate_against(candidates_config)
     return screen
+
+
+__all__ = [
+    "DedupConfig",
+    "EnsembleConfig",
+    "FilterConfig",
+    "LightGBMHyperparameters",
+    "LightGBMStageConfig",
+    "MemberConfig",
+    "PaiNNHyperparameters",
+    "PaiNNStageConfig",
+    "PhysiochemicalFilterConfig",
+    "RoundConfig",
+    "ScreenConfig",
+    "ScreenFiltersRef",
+    "ScreenManifest",
+    "StageConfig",
+    "SurrogateConfig",
+    "SurrogateFilterRefs",
+    "SurrogateModelType",
+    "SurrogateStageConfig",
+    "SurrogateStageRef",
+    "SurrogateTargetType",
+    "TargetConfig",
+    "ValidationConfig",
+    "load_physiochemical_config",
+    "load_screen_config",
+    "load_surrogate_config",
+    "load_target_config",
+]

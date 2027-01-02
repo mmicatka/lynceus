@@ -1,0 +1,12 @@
+---
+# configs/targets/common.yaml
+x-meta:
+  schema_version: 1
+  component: targets
+  description: Default binding-site deduplication thresholds
+
+dedup:
+  jaccard_threshold: 0.5
+  consensus_fraction: 0.5
+  containment_threshold: 0.9
+  min_reference_coverage: 0.9

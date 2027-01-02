@@ -1,0 +1,37 @@
+---
+# configs/candidates/common.yaml
+x-meta:
+  schema_version: 1
+  component: candidates
+  description: Shared candidate pool storage, sharding, preprocessing, and featurization defaults
+
+storage:
+  base: candidates
+
+candidate_pool:
+  storage:
+    base: raw
+    smiles: smiles
+    parquet: parquets
+    shards:
+      staging: staging
+      merged: shards/merged
+      manifests: manifests
+
+  sharding:
+    max_batch_gib: 10
+    num_shards: 512
+
+preprocess_batching:
+  target_batch_mb: 1024
+  min_batches: 32
+  standardization:
+    enabled: true
+    strip_salts: true
+    normalize_charges: true
+    canonical_tautomers: false
+    deduplicate_inchi_key: true
+
+featurize_batching:
+  target_batch_mb: 1024
+  min_batches: 32

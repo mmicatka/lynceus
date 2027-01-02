@@ -1,0 +1,11 @@
+---
+# configs/filters/surrogate/stage2/common.yaml
+x-meta:
+  schema_version: 1
+  component: filter.surrogate.stage2
+  description: Shared PaiNN regression active-learning defaults
+
+model_type: painn
+target_type: regression
+top_fraction: 0.5
+uncertain_fraction: 0.45
