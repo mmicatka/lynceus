@@ -40,13 +40,36 @@ generate priority="" pod_priority_class="":
         -s "{{screen_config}}" \
         --configs-dir "{{configs_dir}}"
 
-# Generate and submit workflows to Argo
-submit priority="" pod_priority_class="": (generate priority pod_priority_class)
+# Generate and submit a single workflow to Argo
+submit wf screen priority="" pod_priority_class="" watch="":
     #!/usr/bin/env bash
-    echo "Submitting workflows: {{workflows}} to namespace {{namespace}}..."
-    for wf in {{workflows}}; do
-        argo submit -n "{{namespace}}" "{{out_dir}}/${wf}_{{config_suffix}}.yaml"
-    done
+    screen_file="{{screen}}"
+    case "$screen_file" in
+        /*) ;;
+        *)  screen_file="{{repo_root}}/${screen_file}" ;;
+    esac
+
+    screen_name="$(basename "$screen_file" .yaml)"
+    templates_name="$(basename "{{templates_config}}" .yaml)"
+    suffix="${screen_name}_${templates_name}"
+
+    args=(-w "{{wf}}")
+    [ -n "{{priority}}" ] && args+=(--priority "{{priority}}")
+    [ -n "{{pod_priority_class}}" ] && args+=(--pod-priority-class "{{pod_priority_class}}")
+
+    generate-workflows \
+        "${args[@]}" \
+        -o "{{out_dir}}" \
+        -t "{{templates_config}}" \
+        -s "$screen_file" \
+        --configs-dir "{{configs_dir}}"
+
+    manifest="{{out_dir}}/{{wf}}_${suffix}.yaml"
+    if [ "{{watch}}" = "true" ] || [ "{{watch}}" = "1" ]; then
+        argo submit -n "{{namespace}}" --watch "$manifest"
+    else
+        argo submit -n "{{namespace}}" "$manifest"
+    fi
 
 # Lint generated Argo workflow manifests
 lint: generate
