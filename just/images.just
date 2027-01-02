@@ -9,6 +9,7 @@ version := env("VERSION", "0.1.0")
 images := "candidates targets lynceus-dock surrogate-model-cpu surrogate-model-gpu"
 
 repo_root := clean(source_directory() / "..")
+bake_file := repo_root + "/docker-bake.hcl"
 
 _project img:
     @case "{{img}}" in \
@@ -86,8 +87,17 @@ release img:
         -t "{{image_prefix}}/${project}:${tag}" \
         "{{repo_root}}"
 
-build-all:
-    @for img in {{images}}; do just --justfile "{{source_file()}}" --working-directory "{{repo_root}}" build "$img"; done
+build-all jobs="4" platform="linux/amd64":
+    REGISTRY="{{registry}}" VERSION="{{version}}" docker buildx bake \
+        -f "{{bake_file}}" \
+        --load \
+        --set "*.context={{repo_root}}" \
+        --set "*.platform={{platform}}" \
+        --jobs={{jobs}}
 
-release-all:
-    @for img in {{images}}; do just --justfile "{{source_file()}}" --working-directory "{{repo_root}}" release "$img"; done
+release-all jobs="4":
+    REGISTRY="{{registry}}" VERSION="{{version}}" docker buildx bake \
+        -f "{{bake_file}}" \
+        --push \
+        --set "*.context={{repo_root}}" \
+        --jobs={{jobs}}
