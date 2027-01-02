@@ -163,26 +163,27 @@ def _round_specs(
 def _survivor_gate_spec(
     configs: WorkflowConfigs,
     stage1_layout: StageLayout,
+    stage_config: StageConfig,
+    survivor_fraction: float,
 ) -> SampleSpec:
-    surrogate = configs.screen.filter.surrogate
     sample = configs.candidates.samples[configs.screen.candidates]
-    survivors_total = int(sample.num_samples * surrogate.survivor_fraction)
-    final_stage1_label = _round_label(len(surrogate.stage1.rounds) - 1)
+    survivors_total = int(sample.num_samples * survivor_fraction)
+    final_stage_label = _round_label(len(stage_config.rounds) - 1)
     exclusions = [
         stage1_layout.site.features_path(VALIDATION_LABEL),
-        *stage1_layout.features_path_list(round_labels(surrogate.stage1)),
+        *stage1_layout.features_path_list(round_labels(stage_config)),
     ]
     return SampleSpec(
         stage=stage1_layout.stage,
         label=SURVIVORS_DIRNAME,
-        seed=surrogate.stage1.random_seed + 1,
+        seed=stage_config.random_seed + 1,
         num_top=survivors_total,
         num_uncertain=0,
         num_random=0,
-        model_path=stage1_layout.model_path(final_stage1_label),
-        model_type=surrogate.stage1.model_type.value,
+        model_path=stage1_layout.model_path(final_stage_label),
+        model_type=stage_config.model_type.value,
         exclude_inputs=tuple(exclusions),
-        hyperparameters=surrogate.stage1.hyperparameters.model_dump(mode="json"),
+        hyperparameters=stage_config.hyperparameters.model_dump(mode="json"),
     )
 
 
@@ -301,7 +302,17 @@ def build_stage_plan(
 ) -> StagePlan:
     site_layout = SiteLayout(paths=configs.paths)
     layout = site_layout.stage(stage_name, model_filename_for(stage_config))
-    survivor_spec = _survivor_gate_spec(configs, layout) if emit_survivors else None
+    stage_entry = configs.screen.filter.surrogate.stage(stage_name)
+    survivor_spec = (
+        _survivor_gate_spec(
+            configs,
+            layout,
+            stage_config,
+            stage_entry.survivor_fraction,
+        )
+        if emit_survivors and stage_entry.survivor_fraction is not None
+        else None
+    )
 
     return StagePlan(
         stage_name=stage_name,

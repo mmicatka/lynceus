@@ -24,4 +24,4 @@ num_rounds: 5
 hyperparameters:
   num_leaves: 200
   n_estimators: 750
-  learning_rate: 0.1
+  lr: 0.1

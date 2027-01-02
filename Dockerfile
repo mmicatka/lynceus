@@ -66,7 +66,19 @@ RUN TARGETARCH=$(dpkg --print-architecture) \
     && chmod +x "argo-linux-${TARGETARCH}" \
     && mv "argo-linux-${TARGETARCH}" /usr/local/bin/argo
 
+ARG JUST_VERSION="1.40.0"
+RUN TARGETARCH=$(dpkg --print-architecture) \
+    && case "${TARGETARCH}" in \
+    amd64) JUST_TARGET="x86_64-unknown-linux-musl" ;; \
+    arm64) JUST_TARGET="aarch64-unknown-linux-musl" ;; \
+    *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && curl -sSfL "https://github.com/casey/just/releases/download/${JUST_VERSION}/just-${JUST_VERSION}-${JUST_TARGET}.tar.gz" \
+    | tar -xz -C /usr/local/bin just \
+    && chmod +x /usr/local/bin/just
+
 USER ${USERNAME}
+ENV PATH="/home/${USERNAME}/.local/bin:${PATH}"
 RUN curl -LsSf https://astral.sh/uv/install.sh | bash
 
 WORKDIR /workspaces/app
