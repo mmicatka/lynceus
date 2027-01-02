@@ -1,5 +1,5 @@
 ---
-name: pgk2-10m-100k-valid-5-rounds-8k-funnel
+name: pgk2-10m-100k-valid-5-rounds-4k-5-rounds-20k
 
 candidates: 10m
 
@@ -46,7 +46,7 @@ filter:
       target_type: regression
       active_percentile: 0.1
       random_seed: 1000
-      samples_per_round: 4096
+      samples_per_round: 20000
       num_rounds: 5
       top_fraction: 0.5
       uncertain_fraction: 0.45
@@ -55,7 +55,6 @@ filter:
         num_layers: 4
         num_rbf: 20
         cutoff: 5.0
-        lr: 0.001
         max_epochs: 40
         batch_size: 128
         single_conformer: true
