@@ -1,20 +1,27 @@
 # workflows/src/workflows/config/candidates.py
 
 
+# workflows/src/workflows/config/candidates.py
+
 from collections.abc import Mapping
 from enum import StrEnum
-from pathlib import Path, PurePosixPath
-from typing import Annotated
+from pathlib import PurePosixPath
+from typing import Annotated, Any
 
 from pydantic import AfterValidator, Field, PositiveInt
 
 from workflows.config.common import (
+    COMMON_FILENAME,
+    ConfigError,
     ConfigSlug,
     StoragePrefix,
     StrictModel,
-    load_config,
+    deep_merge,
+    read_yaml_mapping,
 )
 from workflows.config.storage import BasedPrefixGroup, PrefixGroup
+
+SAMPLES_DIRNAME = "samples"
 
 
 class CandidateFeature(StrEnum):
@@ -74,6 +81,20 @@ class BatchingConfig(StrictModel):
     max_batches: PositiveInt | None = None
 
 
+class StandardizationConfig(StrictModel):
+    enabled: bool = True
+    strip_salts: bool = True
+    normalize_charges: bool = True
+    canonical_tautomers: bool = False
+    deduplicate_inchi_key: bool = True
+
+
+class PreprocessBatchingConfig(BatchingConfig):
+    standardization: StandardizationConfig = Field(
+        default_factory=StandardizationConfig
+    )
+
+
 class CandidatePoolConfig(StrictModel):
     storage: PoolStorage
     sharding: ShardingConfig
@@ -123,8 +144,8 @@ class CandidatesStorage(BasedPrefixGroup):
 class CandidatesConfig(StrictModel):
     storage: CandidatesStorage
     candidate_pool: CandidatePoolConfig
-    preprocess_batching: BatchingConfig = Field(
-        default_factory=lambda: BatchingConfig(target_batch_mb=64)
+    preprocess_batching: PreprocessBatchingConfig = Field(
+        default_factory=lambda: PreprocessBatchingConfig(target_batch_mb=64)
     )
     featurize_batching: BatchingConfig = Field(
         default_factory=lambda: BatchingConfig(target_batch_mb=256)
@@ -143,5 +164,20 @@ class CandidatesConfig(StrictModel):
         return self.root / name
 
 
-def load_candidates_config(path: Path) -> CandidatesConfig:
-    return load_config(path, CandidatesConfig)
+def load_candidates_config(candidates_dir) -> CandidatesConfig:
+    common_path = candidates_dir / COMMON_FILENAME
+    samples_dir = candidates_dir / SAMPLES_DIRNAME
+    if not samples_dir.is_dir():
+        raise ConfigError(f"candidates samples directory missing: {samples_dir}")
+
+    sample_files = sorted(samples_dir.glob("*.yaml"))
+    if not sample_files:
+        raise ConfigError(f"no candidate sample YAML files found in {samples_dir}")
+
+    base = read_yaml_mapping(common_path) if common_path.exists() else {}
+    samples: dict[str, Any] = {
+        sample_path.stem: read_yaml_mapping(sample_path) for sample_path in sample_files
+    }
+
+    payload = deep_merge(base, {"samples": samples})
+    return CandidatesConfig.model_validate(payload)

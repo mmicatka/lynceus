@@ -58,8 +58,8 @@ def _train_arguments(
         "target_type": stage.target_type.value,
         "train_features": layout.features_paths(training_labels),
         "train_labels": layout.labels_paths(training_labels),
-        "validation_features": layout.site.features_path(VALIDATION_LABEL),
-        "validation_labels": layout.site.docking_results_path(VALIDATION_LABEL),
+        "validation_features": layout.features_path(VALIDATION_LABEL),
+        "validation_labels": layout.docking_results_path(VALIDATION_LABEL),
         "model_path": layout.model_path(spec.label),
         "active_percentile": stage.active_percentile,
         "features": features,
@@ -78,8 +78,8 @@ def _train_source_globs(
             for path in layout.features_path_list(training_labels)
         ],
         *[glob.escape(layout.docking_results_file(lbl)) for lbl in training_labels],
-        glob.escape(layout.site.features_file(VALIDATION_LABEL)),
-        glob.escape(layout.site.docking_results_file(VALIDATION_LABEL)),
+        glob.escape(layout.features_file(VALIDATION_LABEL)),
+        glob.escape(layout.docking_results_file(VALIDATION_LABEL)),
         glob.escape(layout.model_file(spec.label)),
     ]
 

@@ -1,0 +1,12 @@
+---
+# configs/filters/physiochemical/common.yaml
+x-meta:
+  schema_version: 1
+  component: filter.physiochemical
+  description: Shared PAINS catalog and CNS-MPO preset defaults
+
+pains:
+  catalog: pains_abc
+
+cns_mpo:
+  preset: wagers_2016

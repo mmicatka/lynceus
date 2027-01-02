@@ -17,6 +17,7 @@
         "bierner.markdown-mermaid",
         "charliermarsh.ruff",
         "davidanson.vscode-markdownlint",
+        "docker.docker",
         "esbenp.prettier-vscode",
         "mechatroner.rainbow-csv",
         "ms-azuretools.vscode-docker",
@@ -24,7 +25,8 @@
         "ms-toolsai.datawrangler",
         "ms-toolsai.jupyter",
         "redhat.vscode-yaml",
-        "tamasfe.even-better-toml"
+        "tamasfe.even-better-toml",
+        "nefrob.vscode-just-syntax"
       ],
       "settings": {
         "terminal.integrated.stickyScroll.enabled": false,
@@ -32,6 +34,9 @@
         "editor.formatOnSave": true,
         "[json]": {
           "editor.defaultFormatter": "esbenp.prettier-vscode"
+        },
+        "[just]": {
+          "editor.formatOnSave": false
         },
         "[markdown]": {
           "editor.defaultFormatter": "DavidAnson.vscode-markdownlint"
@@ -58,5 +63,8 @@
   "mounts": [
     "source=${localEnv:HOME}${localEnv:USERPROFILE}/.kube,target=/home/appuser/.kube,type=bind"
   ],
+  "remoteEnv": {
+    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}"
+  },
   "remoteUser": "appuser"
 }

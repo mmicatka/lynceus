@@ -1,0 +1,6 @@
+---
+# configs/filters/surrogate/common.yaml
+x-meta:
+  schema_version: 1
+  component: filter.surrogate
+  description: Shared surrogate funnel defaults

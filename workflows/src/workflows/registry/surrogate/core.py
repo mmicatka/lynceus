@@ -1,6 +1,5 @@
 # workflows/src/workflows/registry/surrogate/core.py
 
-
 from hera.workflows import DAG, Workflow
 
 from workflows.config.core import WorkflowConfigs
@@ -56,18 +55,32 @@ def _build_stage_workflow(configs: WorkflowConfigs, plan: StagePlan) -> Workflow
 
 def build_surrogate_stage1_workflow(configs: WorkflowConfigs) -> Workflow:
     surrogate = configs.screen.filter.surrogate
-    plan = build_stage_plan(configs, "stage1", surrogate.stage1, emit_survivors=True)
+    stage1 = surrogate.stage("stage1")
+    plan = build_stage_plan(
+        configs,
+        stage1.stage,
+        stage1.config,
+        emit_survivors=stage1.survivor_fraction is not None,
+    )
     return _build_stage_workflow(configs, plan)
 
 
 def build_surrogate_stage2_workflow(configs: WorkflowConfigs) -> Workflow:
     surrogate = configs.screen.filter.surrogate
+    stage1 = surrogate.stage("stage1")
+    stage2 = surrogate.stage("stage2")
     site_layout = SiteLayout(paths=configs.paths)
-    stage1_layout = site_layout.stage("stage1", model_filename_for(surrogate.stage1))
+    stage1_layout = site_layout.stage(
+        stage1.stage,
+        stage1.slug,
+        stage1.validation.dirname,
+        model_filename_for(stage1.config),
+    )
     plan = build_stage_plan(
         configs,
-        "stage2",
-        surrogate.stage2,
-        featurized_shards=stage1_layout.survivors_prefix,
+        stage2.stage,
+        stage2.config,
+        featurized_shards=stage1_layout.survivors_prefix(stage1.survivor_fraction),
+        emit_survivors=stage2.survivor_fraction is not None,
     )
     return _build_stage_workflow(configs, plan)

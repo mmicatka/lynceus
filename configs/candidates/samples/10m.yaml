@@ -1,0 +1,24 @@
+---
+# configs/candidates/samples/10m.yaml
+x-meta:
+  schema_version: 1
+  component: candidates.sample
+  slug: 10m
+  description: 10M candidate sample with full molecular descriptor and fingerprint feature set
+
+num_samples: 10000000
+storage:
+  raw: raw
+  preprocessed: preprocessed
+  featurized: featurized
+feature_types:
+  - atom_pair
+  - autocorr
+  - descriptors
+  - ecfp
+  - functional_groups
+  - morse
+  - rdf
+  - topological_torsion
+  - usrcat
+  - whim

@@ -9,6 +9,7 @@ from workflows.config.screen import ScreenConfig
 
 ENSEMBLES_DIR = PurePosixPath("ensembles")
 VALIDATION_DIR = "validation"
+STAGES_DIR = "stages"
 TARGET_PDBS_DIR = "pdbs"
 TARGET_STRUCTURES_DIR = "structures"
 BINDING_SITES_DIR = "binding_sites"
@@ -110,9 +111,28 @@ class WorkflowPaths:
             / self.screen.candidates
         )
 
-    def validation_slice(self, ensemble_id: str, site_id: str) -> PurePosixPath:
-        val_dirname = self.screen.filter.surrogate.validation.dirname
-        return self.surrogate_site(ensemble_id, site_id) / VALIDATION_DIR / val_dirname
+    def surrogate_stage(
+        self,
+        ensemble_id: str,
+        site_id: str,
+        stage: str,
+        slug: str,
+    ) -> PurePosixPath:
+        return self.surrogate_site(ensemble_id, site_id) / STAGES_DIR / stage / slug
+
+    def validation_slice(
+        self,
+        ensemble_id: str,
+        site_id: str,
+        stage: str,
+        slug: str,
+        val_dirname: str,
+    ) -> PurePosixPath:
+        return (
+            self.surrogate_stage(ensemble_id, site_id, stage, slug)
+            / VALIDATION_DIR
+            / val_dirname
+        )
 
     def surrogate_screen(self, ensemble_id: str, site_id: str) -> PurePosixPath:
         return self.surrogate_site(ensemble_id, site_id) / self.screen.name

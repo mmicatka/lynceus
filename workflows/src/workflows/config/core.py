@@ -31,15 +31,15 @@ class WorkflowConfigs:
     def load(
         cls,
         *,
-        candidates_path: Path,
+        configs_dir: Path,
         templates_path: Path,
         screen_path: Path,
         priority: int | None = None,
         pod_priority_class_name: str | None = None,
     ) -> Self:
-        candidates = load_candidates_config(candidates_path)
+        candidates = load_candidates_config(configs_dir / "candidates")
         templates = load_templates_config(templates_path)
-        screen = load_screen_config(screen_path, candidates)
+        screen = load_screen_config(screen_path, configs_dir, candidates)
         return cls(
             candidates=candidates,
             templates=templates,
